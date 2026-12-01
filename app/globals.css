@@ -1239,6 +1239,25 @@ a.status-btn { display: inline-block; }
   outline: none;
 }
 .pb-filter-dash { font-family: var(--mono); font-size: 10px; color: var(--grey-500); }
+/* Same treatment as the market bar (.filter-bar-pad): on a phone the global
+   44px min-height made the controls fill the bar edge to edge. They keep
+   their natural ~31px and get the 44px target from an invisible hit area;
+   the row's 8px padding keeps that area inside the overflow-x scroller. */
+@media (max-width: 640px) {
+  .pb-filter-row { padding: 8px 12px; }
+  .pb-filter-row .comic-btn,
+  .pb-filter-row .filter-chip { min-height: 0; position: relative; }
+  .pb-filter-row .comic-btn::after,
+  .pb-filter-row .filter-chip::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 44px;
+    transform: translateY(-50%);
+  }
+}
 
 /* ── Prebuilt card (components/PrebuiltCard.tsx) ─────────── */
 .pb-card {
@@ -1556,10 +1575,6 @@ a.status-btn { display: inline-block; }
   color: var(--text);
 }
 .trends-h1-accent { color: var(--purple-text); }
-.trends-sub {
-  font-size: 0.95rem;
-  color: var(--text-muted);
-}
 .trends-grid {
   display: grid;
   grid-template-columns: 1fr;
@@ -1604,14 +1619,48 @@ a.status-btn { display: inline-block; }
    instead of the whole panel, and the range/chart columns stay mounted
    rather than being dropped below a breakpoint. */
 .trend-row {
+  --row-bg: var(--bg-card);
+  position: relative;
   border-bottom: 1px solid var(--ink);
   border-left: 4px solid transparent;
-  background: var(--bg-card);
+  background: var(--row-bg);
   transition: background 0.1s, border-left-color 0.1s;
 }
 .trend-row:hover {
+  --row-bg: var(--purple-pale);
   border-left-color: var(--purple);
-  background: var(--purple-pale);
+}
+/* Swipe hint (TrendRow): the row's right edge fades into its own fill and a
+   small maroon chevron nudges left three times, then rests. Opacity and
+   transform only. Hidden until JS finds the row overflowing, and again once
+   it's scrolled to the end. */
+.trend-swipe-hint {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 6px;
+  background: linear-gradient(to right, transparent, var(--row-bg) 60%);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.trend-swipe-hint.is-on { opacity: 1; }
+.trend-swipe-chevron {
+  color: var(--purple-text);
+  opacity: 0.75;
+  animation: trend-swipe-nudge 1.4s ease-in-out 0.8s 3;
+}
+@keyframes trend-swipe-nudge {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(-5px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .trend-swipe-chevron { animation: none; }
 }
 .trend-row-scroll {
   overflow-x: auto;
@@ -1628,23 +1677,18 @@ a.status-btn { display: inline-block; }
   display: flex;
   align-items: center;
   gap: 16px;
-  /* No left padding — the pinned thumbnail supplies its own, so its
-     background covers the gutter when the row is scrolled. */
+  /* No left padding — the thumbnail's wrapper supplies its own. */
   padding: 12px 16px 12px 0;
   width: max-content;
   min-width: 100%;
 }
+/* Scrolls away with the rest of the row. It used to be sticky, which left
+   the picture hanging over the numbers on a phone. */
 .trend-row-pin {
-  position: sticky;
-  left: 0;
-  z-index: 1;
   flex-shrink: 0;
   padding-left: 16px;
   padding-right: 4px;
-  /* Same fill as the row, so it covers what scrolls under it. */
-  background: var(--bg-card);
 }
-.trend-row:hover .trend-row-pin { background: var(--purple-pale); }
 .trend-thumb {
   width: 52px;
   height: 52px;
@@ -1670,7 +1714,7 @@ a.status-btn { display: inline-block; }
   transition: color 0.1s;
 }
 .trend-row:hover .trend-row-name { color: var(--purple-text); }
-.trend-avg {
+.trend-prices {
   width: 110px;
   flex-shrink: 0;
 }
@@ -1680,10 +1724,13 @@ a.status-btn { display: inline-block; }
   white-space: nowrap;
   color: var(--text);
 }
-.trend-range {
-  width: 120px;
-  flex-shrink: 0;
-}
+/* The stack must stay shorter than the chart beside it (60px, 76px on
+   desktop), so the chart, not the prices, sets the row height. Hence the
+   tight line-heights. */
+.trend-prices .trend-col-label { line-height: 1.15; }
+.trend-prices .trend-avg-value,
+.trend-prices .trend-low-value { line-height: 1.2; }
+.trend-low-label { margin-top: 2px; }
 .trend-col-label {
   font-size: 0.5rem;
   font-weight: 800;
@@ -1697,11 +1744,52 @@ a.status-btn { display: inline-block; }
   border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent);
   white-space: nowrap;
 }
-.trend-range-value {
-  font-size: 0.7rem;
+.trend-low-value {
+  font-size: 0.8rem;
   font-weight: 700;
-  color: var(--text-muted);
+  color: var(--text);
   white-space: nowrap;
+}
+/* Change badge: a skewed comic tag, color-coded for a buyer. Down (cheaper)
+   is green, up (pricier) is red, flat stays paper. White text on the fills in
+   both themes (design-system rule); green is #15803d, not #16a34a, so small
+   white text clears 4.5:1. */
+.trend-change-col {
+  position: relative;
+  width: 96px;
+  flex-shrink: 0;
+  display: flex;
+  justify-content: center;
+}
+.trend-change-col .trend-col-label {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.trend-change {
+  display: inline-block;
+  padding: 3px 8px;
+  border: 1.5px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--shadow);
+  transform: skewX(-8deg);
+  font-size: 0.72rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.trend-change-inner { display: inline-flex; align-items: center; gap: 4px; }
+.trend-change--up {
+  background: #dc2626;
+  color: white;
+}
+.trend-change--down {
+  background: #15803d;
+  color: white;
+}
+.trend-change--flat {
+  background: var(--paper);
+  color: var(--text-muted);
 }
 
 @media (max-width: 640px) {
@@ -1709,27 +1797,48 @@ a.status-btn { display: inline-block; }
     gap: 10px;
     padding: 10px 12px 10px 0;
   }
+  /* The prices sit left of the swipe hint's chevron at rest: the name
+     column is narrower and wraps to two lines instead of truncating, and
+     the price stack is left-aligned so its text ends well short of the
+     column's right edge. */
   .trend-row-pin {
     padding-left: 12px;
+    padding-right: 0;
   }
   .trend-thumb {
     width: 40px;
     height: 40px;
   }
   .trend-name {
-    width: 150px;
+    width: 112px;
   }
   .trend-name p {
     font-size: 0.8rem;
+    line-height: 1.25;
   }
-  .trend-avg {
-    width: 100px;
+  .trend-name .trend-row-name {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+  .trend-prices {
+    width: 96px;
+    text-align: left;
   }
   .trend-avg-value {
-    font-size: 0.82rem;
+    font-size: 0.78rem;
   }
-  .trend-range {
-    width: 110px;
+  .trend-low-value {
+    font-size: 0.7rem;
+  }
+  .trend-change-col {
+    width: 76px;
+  }
+  .trend-change {
+    font-size: 0.66rem;
+    padding: 2px 6px;
   }
 }
 
@@ -1776,7 +1885,6 @@ a.status-btn { display: inline-block; }
   font-weight: 800;
   font-size: 1.25em;
 }
-.trend-tip-index { opacity: 0.7; }
 @media (min-width: 1024px) {
   .trend-row-track {
     gap: 22px;
@@ -1795,19 +1903,29 @@ a.status-btn { display: inline-block; }
   .trend-name p {
     font-size: 1.05rem;
   }
-  .trend-avg {
-    width: 140px;
+  .trend-prices {
+    width: 130px;
+    text-align: left;
   }
   .trend-avg-value {
-    font-size: 1.15rem;
-  }
-  .trend-range {
-    width: 140px;
+    font-size: 1.05rem;
   }
   .trend-col-label {
     font-size: 0.6rem;
   }
-  .trend-range-value {
+  .trend-low-value {
+    font-size: 0.85rem;
+  }
+  /* Narrower than the badge-plus-label needs only by a hair, so it sits
+     close to the price stack, which is left-aligned here too (it was right-
+     aligned, leaving a gap that grew with every shorter price). The column
+     drops 8px so the label and badge together, not the badge alone, are
+     centered on the row. */
+  .trend-change-col {
+    width: 92px;
+    top: 8px;
+  }
+  .trend-change {
     font-size: 0.82rem;
   }
   .trend-listings {

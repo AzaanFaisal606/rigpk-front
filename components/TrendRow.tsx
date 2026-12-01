@@ -1,6 +1,7 @@
 "use client";
 
-import { Cpu, MemoryStick, MonitorPlay } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Cpu, MemoryStick, MonitorPlay, TrendingUp, TrendingDown, Minus, ChevronsLeft } from "lucide-react";
 import type { TrendGroup, TrendCategory } from "@/lib/trends-api";
 import TrendSparkline from "@/components/TrendSparkline";
 
@@ -21,6 +22,23 @@ function displayName(key: string, category: TrendCategory): string {
   return `${ddr} ${speed} · ${cap}`;
 }
 
+function shortDate(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+}
+
+/** Change over the chart's window, from the line (the index), not the
+ *  median: the index only moves when the same listings reprice, so a new
+ *  premium SKU can't fake a rise. Same threshold as the homepage card. */
+function windowChange(group: TrendGroup): { pct: number; dir: "up" | "down" | "flat"; since: string } | null {
+  const s = group.series;
+  if (s.length < 2 || !s[0].center_price) return null;
+  const pct = ((s[s.length - 1].center_price - s[0].center_price) / s[0].center_price) * 100;
+  const dir = pct > 0.05 ? "up" : pct < -0.05 ? "down" : "flat";
+  return { pct, dir, since: shortDate(s[0].scrape_date) };
+}
+
+const CHANGE_ICON = { up: TrendingUp, down: TrendingDown, flat: Minus } as const;
+
 export default function TrendRow({
   group,
   category,
@@ -29,6 +47,27 @@ export default function TrendRow({
   category: TrendCategory;
 }) {
   const Icon = CAT_ICON[category];
+  const change = windowChange(group);
+  const ChangeIcon = change ? CHANGE_ICON[change.dir] : Minus;
+
+  // True while part of the row is hidden off the right edge (phones, narrow
+  // tablets). Drives the swipe hint; false on the server and wherever the
+  // whole row fits, so desktop never shows it.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const update = () => setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    el.addEventListener("scroll", update, { passive: true });
+    return () => {
+      ro.disconnect();
+      el.removeEventListener("scroll", update);
+    };
+  }, []);
 
   // Sizing and hover live in CSS (.trend-*) rather than an isMobile hook or
   // hover state — the row must render identically on the server, and every
@@ -36,10 +75,9 @@ export default function TrendRow({
   return (
     <div className="trend-row">
       {/* Each row is its own scrollport, so rows scroll independently. */}
-      <div className="trend-row-scroll">
+      <div ref={scrollRef} className="trend-row-scroll">
         <div className="trend-row-track">
-          {/* Thumbnail — pinned left so the row stays identifiable while
-              the numbers and chart scroll past it. */}
+          {/* Thumbnail — scrolls with the row. */}
           <div className="trend-row-pin">
             <div className="trend-thumb flex items-center justify-center overflow-hidden">
               {group.thumbnail_url ? (
@@ -66,19 +104,38 @@ export default function TrendRow({
             </span>
           </div>
 
-          {/* Real median. The chart line is an index and drifts from it. */}
-          <div className="trend-avg text-right">
-            <div className="trend-col-label mono">{group.median_price != null ? "MEDIAN" : "INDEX"}</div>
+          {/* Direction over the chart's window. Down is good news for a buyer.
+              The badge is the column's only in-flow child, so the row's
+              center line runs through it, the price stack and the chart;
+              the SINCE label hangs above it (globals.css). */}
+          <div className="trend-change-col">
+            <div className="trend-col-label mono">
+              {change ? `SINCE ${change.since.toUpperCase()}` : "CHANGE"}
+            </div>
+            <span
+              className={`mono trend-change trend-change--${change?.dir ?? "flat"}`}
+              aria-label={change
+                ? `${change.dir === "flat" ? "flat" : change.dir} ${Math.abs(change.pct).toFixed(1)}% since ${change.since}`
+                : "not enough data"}
+            >
+              <span className="skew-label trend-change-inner">
+                <ChangeIcon size={13} strokeWidth={2.5} aria-hidden />
+                {change ? `${Math.abs(change.pct).toFixed(1)}%` : "—"}
+              </span>
+            </span>
+          </div>
+
+          {/* Median and cheapest listing of the latest scrape, stacked.
+              Without a stored median (old rows) the latest index point
+              stands in. The high end of the range is mostly premium
+              variants and bundles, so it isn't shown. */}
+          <div className="trend-prices text-right">
+            <div className="trend-col-label mono">MEDIAN PRICE</div>
             <div className="mono trend-avg-value">
               {fmt(group.median_price ?? group.latest_price)}
             </div>
-          </div>
-
-          {/* Cheapest and priciest listing on the latest date */}
-          <div className="trend-range text-right">
-            <div className="trend-col-label mono">RANGE</div>
-            <div className="mono trend-range-value">{fmt(group.low_price ?? group.min_price)}</div>
-            <div className="mono trend-range-value">{fmt(group.high_price ?? group.max_price)}</div>
+            <div className="trend-col-label trend-low-label mono">LOWEST</div>
+            <div className="mono trend-low-value">{fmt(group.low_price ?? group.min_price)}</div>
           </div>
 
           {/* Chart */}
@@ -86,6 +143,11 @@ export default function TrendRow({
             <TrendSparkline series={group.series} />
           </div>
         </div>
+      </div>
+      {/* Swipe hint: an edge fade with a chevron that nudges left a few
+          times, shown only while the chart is still off screen. */}
+      <div className={`trend-swipe-hint${more ? " is-on" : ""}`} aria-hidden>
+        <ChevronsLeft size={16} strokeWidth={2.5} className="trend-swipe-chevron" />
       </div>
     </div>
   );

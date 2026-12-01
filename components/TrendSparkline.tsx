@@ -94,7 +94,7 @@ export default function TrendSparkline({ series }: { series: TrendPoint[] }) {
   // No band. A group's spread (kit types, brands, used stock) is ~10x its
   // week-to-week movement, so any band fitted to a readable axis filled the
   // whole chart (22 of 39 whitelisted charts). The line answers "which way
-  // did the price go"; the RANGE column carries the spread.
+  // did the price go"; the row's change badge puts a number on it.
   const centerLo = Math.min(...series.map((p) => p.center_price));
   const centerHi = Math.max(...series.map((p) => p.center_price));
   // Padding is the larger of 60% of the movement (so a moving line never
@@ -203,10 +203,9 @@ export default function TrendSparkline({ series }: { series: TrendPoint[] }) {
           <div className="trend-tip-date">
             {shortDate(active.scrape_date)}
           </div>
+          {/* That week's typical (median) price. The line's own value is an
+              index and is not shown. */}
           <div className="trend-tip-price">{fmt(active.median_price ?? active.center_price)}</div>
-          {active.median_price != null && (
-            <div className="trend-tip-index">index {fmt(active.center_price)}</div>
-          )}
         </div>,
         document.body
       )}

@@ -27,9 +27,6 @@ export default async function TrendsPage() {
         <h1 className="trends-h1 font-black">
           Price <span className="trends-h1-accent">Trends</span>
         </h1>
-        <p className="trends-sub mt-1">
-          Median market price per model over time — tap or hover the chart for exact figures &amp; range.
-        </p>
       </div>
 
       <div className="trends-grid">

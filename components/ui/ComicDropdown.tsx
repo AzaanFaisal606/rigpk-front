@@ -62,12 +62,21 @@ export function ComicDropdown({
       ?.scrollIntoView({ block: "nearest" });
   }, [open, activeIndex, listId]);
 
-  // A trigger near the right edge (a wrapped filter row on a phone) would
-  // push the panel off screen; once it has a width, slide it back in.
+  // Once the panel has a size, keep it on screen. A trigger near the right
+  // edge (a wrapped filter row on a phone) slides it back in; a trigger near
+  // the bottom (Sort in the /build picker's footer) opens it upward, when
+  // there is room above.
   useLayoutEffect(() => {
-    if (!open || !coords || !panelRef.current) return;
-    const overflow = panelRef.current.getBoundingClientRect().right - (window.innerWidth - 8);
-    if (overflow > 0) setCoords({ top: coords.top, left: Math.max(8, coords.left - overflow) });
+    if (!open || !coords || !panelRef.current || !btnRef.current) return;
+    const p = panelRef.current.getBoundingClientRect();
+    let { top, left } = coords;
+    const overflowX = p.right - (document.documentElement.clientWidth - 8);
+    if (overflowX > 0) left = Math.max(8, left - overflowX);
+    if (p.bottom > window.innerHeight - 8) {
+      const above = btnRef.current.getBoundingClientRect().top - 4 - p.height;
+      if (above >= 8) top = above;
+    }
+    if (top !== coords.top || left !== coords.left) setCoords({ top, left });
   }, [open, coords]);
 
   // The trigger can sit in a sideways scroller (the market bar, the /build
