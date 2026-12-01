@@ -11,7 +11,9 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@libsql/kysely-libsql": "^0.4.1",
     "@vercel/analytics": "^2.0.1",
+    "better-auth": "^1.7.29",
     "framer-motion": "^12.38.0",
     "lucide-react": "^1.8.0",
     "minisearch": "^7.2.0",

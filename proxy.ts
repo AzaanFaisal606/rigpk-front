@@ -67,6 +67,9 @@ export function proxy(request: NextRequest) {
   }
 }
 
+// Explicit list, no catch-all: /api/auth/* (Better Auth, incl. the Google
+// callback), /privacy, /terms and any account route must never pass through here.
+// Guarded by lib/__tests__/proxy-matcher.test.ts.
 export const config = {
   matcher: [
     "/market/:category", "/market/:category/:facet", "/gaming-pc-under/:budget",
