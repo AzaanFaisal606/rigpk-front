@@ -1,8 +1,9 @@
 import { betterAuth } from "better-auth";
-import { createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { jwt } from "better-auth/plugins";
 import { LibsqlDialect } from "@libsql/kysely-libsql";
 import { deleteMyData } from "@/lib/me-api";
+import { NAME_LIMIT, NAME_LINES, STATUS_LIMIT, cleanLines, isAvatarId } from "@/lib/profile";
 import { AUTH_HINT_COOKIE, AUTH_HINT_MAX_AGE } from "@/lib/auth-hint";
 
 /**
@@ -26,6 +27,20 @@ export function defaultDisplayName(profile: { given_name?: string; name?: string
   return profile.name?.trim().split(/\s+/)[0] ?? "";
 }
 
+/**
+ * Cleans a profile field on every write, whatever the client sent. An empty
+ * string is kept: it means "use the default".
+ */
+function profileText(limit: number, lines = 1) {
+  return {
+    input: (value: unknown) => {
+      if (value == null) return value as null | undefined;
+      if (typeof value !== "string") throw new APIError("BAD_REQUEST", { message: "Invalid profile field" });
+      return cleanLines(value, limit, lines);
+    },
+  };
+}
+
 export const auth = betterAuth({
   database: {
     dialect: new LibsqlDialect({
@@ -44,13 +59,28 @@ export const auth = betterAuth({
       mapProfileToUser: (profile) => ({ displayName: defaultDisplayName(profile) }),
     },
   },
+  // A sign-in that fails before its own error URL is known (an expired state)
+  // still lands on our page, not Better Auth's.
+  onAPIError: { errorURL: "/signin" },
   session: {
     // Signed cookie cache: session checks don't read Turso for 5 minutes.
     cookieCache: { enabled: true, maxAge: 5 * 60 },
   },
   user: {
     additionalFields: {
-      displayName: { type: "string", required: false, input: true },
+      displayName: { type: "string", required: false, input: true, transform: profileText(NAME_LIMIT, NAME_LINES) },
+      statusLine: { type: "string", required: false, input: true, transform: profileText(STATUS_LIMIT) },
+      avatar: {
+        type: "string",
+        required: false,
+        input: true,
+        transform: {
+          input: (value: unknown) => {
+            if (value == null || value === "" || isAvatarId(value)) return value as string | null | undefined;
+            throw new APIError("BAD_REQUEST", { message: "Unknown avatar" });
+          },
+        },
+      },
     },
     deleteUser: {
       enabled: true,
@@ -91,7 +121,10 @@ export const auth = betterAuth({
         });
         return;
       }
-      const signedOut = ctx.path === "/sign-out" || ctx.path.startsWith("/delete-user");
+      // This hook also runs when the endpoint failed: a refused delete (stale
+      // session) leaves the visitor signed in.
+      const failed = ctx.context.returned instanceof Error;
+      const signedOut = !failed && (ctx.path === "/sign-out" || ctx.path.startsWith("/delete-user"));
       const noSession = ctx.path === "/get-session" && ctx.context.returned == null;
       if (signedOut || noSession) {
         ctx.setCookie(AUTH_HINT_COOKIE, "", {

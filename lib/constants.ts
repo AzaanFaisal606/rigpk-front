@@ -67,6 +67,11 @@ export const SOURCES = [
   { key: "techmatched.pk",   label: "TechMatched" },
 ] as const;
 
+/** Retailer label by host ("czone.com.pk" -> "CZone"). */
+export const SOURCE_SHORT: Record<string, string> = Object.fromEntries(
+  SOURCES.map(s => [s.key, s.label])
+);
+
 export const SPEC_KEYS = [
   "brand", "socket", "vram", "ddr_type", "speed", "chipset",
   "wattage", "rating", "form_factor", "type", "aio_size",

@@ -198,6 +198,17 @@ export async function getPartsByIds(ids: number[]): Promise<PartsResult> {
   }
 }
 
+/** One listing by id, in or out of stock. Null when it's unknown or unreachable. */
+export async function getPartById(id: number): Promise<(Part & { is_active: boolean }) | null> {
+  try {
+    const res = await fetch(`${API_BASE}/api/parts/${id}`);
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
 export async function getFilterOptions(category: string): Promise<FilterOptions> {
   try {
     const res = await fetch(
@@ -233,11 +244,9 @@ export async function shareBuild(
 }
 
 /** A part as returned inside a resolved shared build: the usual Part fields
- * plus quantity and delisting/price-snapshot metadata the share endpoint
- * adds. `price_at_share` is null for codes shared before snapshots existed. */
+ * plus quantity and stock, at today's website price. */
 export interface SharedPart extends Part {
   qty: number;
-  price_at_share: number | null;
   is_active: boolean;
   delisted_at: string | null;
 }

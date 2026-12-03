@@ -59,12 +59,20 @@ export interface SavedBuildItem {
   webx_id?: number;
 }
 
-/** An item as returned by get/create/update/check: with `current` (null if the part row is gone). */
-export interface SavedBuildItemWithCurrent extends SavedBuildItem {
-  current: CurrentPrice | null;
+/** What the website itself says about the part: the last scrape, never a live check. */
+export interface SitePrice {
+  price_pkr: number | null;
+  is_active: boolean;
+  as_of: string | null;
 }
 
-/** A row of GET /api/me/builds: the whole build, items without `current`. */
+/** An item as every /api/me/builds route returns it. Both are null if the part row is gone. */
+export interface SavedBuildItemWithCurrent extends SavedBuildItem {
+  current: CurrentPrice | null;
+  site: SitePrice | null;
+}
+
+/** A saved build row. */
 export interface SavedBuild<I extends SavedBuildItem = SavedBuildItem> {
   id: number;
   name: string;
@@ -72,13 +80,28 @@ export interface SavedBuild<I extends SavedBuildItem = SavedBuildItem> {
   created_at: string;
   updated_at: string;
   last_checked_at: string | null;
+  /** How many live checks have run on this build. */
+  check_count: number;
 }
 
-/** GET/POST/PUT /api/me/builds[/id] and POST .../check. */
+/** GET/POST/PUT/PATCH /api/me/builds[/id] and POST .../check. */
 export type SavedBuildDetail = SavedBuild<SavedBuildItemWithCurrent>;
 
 /** Request body for create/update: what sharing sends, part id + qty per slot. */
 export type BuildSlots = Partial<Record<SlotKey, { id: number; qty: number }>>;
+
+/** One slot of a saved build as the builder loads it: website price and stock only. */
+export interface BuilderSlot {
+  part: Part & { is_active: boolean };
+  qty: number;
+}
+
+/** GET /api/me/builds/{id}/parts. */
+export interface BuilderBuild {
+  id: number;
+  name: string;
+  slots: Partial<Record<SlotKey, BuilderSlot>>;
+}
 
 /**
  * A bookmark row: the `Part` shape PartRow takes (specs always null here),
@@ -101,7 +124,7 @@ export interface Deleted {
 
 async function request<T>(
   path: string,
-  method: "GET" | "POST" | "PUT" | "DELETE",
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   body?: unknown,
   explicitToken?: string,
 ): Promise<MeResult<T>> {
@@ -134,7 +157,7 @@ async function request<T>(
 }
 
 export const listBuilds = () =>
-  request<{ builds: SavedBuild[] }>("/api/me/builds", "GET");
+  request<{ builds: SavedBuildDetail[] }>("/api/me/builds", "GET");
 
 /** 201 with the saved build. 400 unknown part id, 409 at 50 builds, 422 bad body. */
 export const createBuild = (name: string, slots: BuildSlots) =>
@@ -146,6 +169,14 @@ export const getBuild = (id: number) =>
 /** Unchanged (slot, part) keeps price_at_save, check and webx_id; swapped parts start fresh. */
 export const updateBuild = (id: number, name: string, slots: BuildSlots) =>
   request<SavedBuildDetail>(`/api/me/builds/${id}`, "PUT", { name, slots });
+
+/** Name only: parts, checks and the list order stay as they are. */
+export const renameBuild = (id: number, name: string) =>
+  request<SavedBuildDetail>(`/api/me/builds/${id}`, "PATCH", { name });
+
+/** A saved build for the builder: full Part rows with specs, website prices, delisted parts kept and flagged. */
+export const getBuilderBuild = (id: number) =>
+  request<BuilderBuild>(`/api/me/builds/${id}/parts`, "GET");
 
 export const deleteBuild = (id: number) =>
   request<Deleted>(`/api/me/builds/${id}`, "DELETE");

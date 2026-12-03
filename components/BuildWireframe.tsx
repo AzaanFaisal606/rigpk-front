@@ -1,7 +1,7 @@
 "use client";
 
-import type { BuildState, SlotKey } from "@/app/build/page";
-import { SLOT_LABELS, SLOT_SUB } from "@/app/build/page";
+import type { BuildState, SlotKey } from "@/lib/types";
+import { SLOT_LABELS, SLOT_SUB } from "@/lib/slots";
 import { PCChassisSVG } from "./PCChassis";
 
 const INK = "var(--line-art)";

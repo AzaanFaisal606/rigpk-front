@@ -1,17 +1,15 @@
-import type { BuildState, SlotKey } from "@/app/build/page";
-import { SLOT_LABELS } from "@/app/build/page";
+import type { BuildState, SlotKey } from "@/lib/types";
 import { QTY_ELIGIBLE_SLOTS } from "@/lib/types";
-
-const ALL_SLOTS: SlotKey[] = [
-  "cpu", "gpu", "ram", "motherboard",
-  "psu", "case", "ssd", "cooling",
-];
+import { isOutOfStock } from "@/lib/builder";
+import { SLOT_LABELS, SLOTS } from "@/lib/slots";
 
 const MIN_QTY = 1;
 const MAX_QTY = 4;
 
 interface Props {
   build: BuildState;
+  /** Loading or saving: the parts can't change. */
+  locked: boolean;
   onSlotClick: (slot: SlotKey) => void;
   onRemove: (slot: SlotKey) => void;
   onQtyChange: (slot: SlotKey, qty: number) => void;
@@ -20,10 +18,12 @@ interface Props {
 function QtyStepper({
   slot,
   qty,
+  locked,
   onChange,
 }: {
   slot: SlotKey;
   qty: number;
+  locked: boolean;
   onChange: (qty: number) => void;
 }) {
   return (
@@ -35,7 +35,7 @@ function QtyStepper({
         type="button"
         className="comic-btn qty-step qty-step-btn"
         aria-label={`Decrease ${SLOT_LABELS[slot]} quantity`}
-        disabled={qty <= MIN_QTY}
+        disabled={locked || qty <= MIN_QTY}
         onClick={() => onChange(Math.max(MIN_QTY, qty - 1))}
       >
         −
@@ -47,7 +47,7 @@ function QtyStepper({
         type="button"
         className="comic-btn qty-step qty-step-btn"
         aria-label={`Increase ${SLOT_LABELS[slot]} quantity`}
-        disabled={qty >= MAX_QTY}
+        disabled={locked || qty >= MAX_QTY}
         onClick={() => onChange(Math.min(MAX_QTY, qty + 1))}
       >
         +
@@ -56,20 +56,15 @@ function QtyStepper({
   );
 }
 
-export default function BuildCards({ build, onSlotClick, onRemove, onQtyChange }: Props) {
+export default function BuildCards({ build, locked, onSlotClick, onRemove, onQtyChange }: Props) {
   return (
-    <div className="build-cards-grid">
-      {ALL_SLOTS.map((slot) => {
+    <div className={locked ? "build-cards-grid build-cards-grid--locked" : "build-cards-grid"}>
+      {SLOTS.map((slot) => {
         const entry = build[slot];
         const part = entry?.part;
         const qty = entry?.qty ?? 1;
         const selected = entry != null;
-        const isDelisted = part != null && (
-          (part as { is_active?: boolean }).is_active === false || part.price_pkr == null
-        );
-        const priceAtShare = (part as { price_at_share?: number | null } | undefined)?.price_at_share;
-        const priceChanged =
-          priceAtShare != null && part?.price_pkr != null && priceAtShare !== part.price_pkr;
+        const outOfStock = part != null && isOutOfStock(part);
         const qtyEligible = QTY_ELIGIBLE_SLOTS.includes(slot);
         return (
           <div
@@ -78,6 +73,7 @@ export default function BuildCards({ build, onSlotClick, onRemove, onQtyChange }
           >
             <button
               onClick={() => onSlotClick(slot)}
+              disabled={locked}
               className="build-card-btn"
             >
               <p className="mono build-card-label">
@@ -88,18 +84,17 @@ export default function BuildCards({ build, onSlotClick, onRemove, onQtyChange }
                   <p className="font-semibold build-card-name">
                     {part.name}{qty > 1 ? ` \u00d7${qty}` : ""}
                   </p>
-                  {isDelisted && (
+                  {outOfStock && (
                     <p className="mono build-card-unavailable">
-                      Unavailable
+                      Out of stock
                     </p>
                   )}
-                  <p className="build-card-price">
-                    {priceChanged
-                      ? `shared at Rs\u00a0${priceAtShare!.toLocaleString("en-PK")} \u00b7 now Rs\u00a0${part.price_pkr!.toLocaleString("en-PK")}`
-                      : part.price_pkr != null
-                        ? "Rs\u00a0" + part.price_pkr.toLocaleString("en-PK")
-                        : "Out of stock"}
-                  </p>
+                  {part.price_pkr != null && (
+                    <p className={outOfStock ? "build-card-price build-card-price--last" : "build-card-price"}>
+                      {outOfStock && "Last price "}
+                      {"Rs\u00a0" + part.price_pkr.toLocaleString("en-PK")}
+                    </p>
+                  )}
                   <p className="build-card-source">
                     {part.source}
                   </p>
@@ -115,6 +110,7 @@ export default function BuildCards({ build, onSlotClick, onRemove, onQtyChange }
               <QtyStepper
                 slot={slot}
                 qty={qty}
+                locked={locked}
                 onChange={(next) => onQtyChange(slot, next)}
               />
             )}
@@ -122,7 +118,9 @@ export default function BuildCards({ build, onSlotClick, onRemove, onQtyChange }
             {selected && (
               <button
                 onClick={(e) => { e.stopPropagation(); onRemove(slot); }}
+                disabled={locked}
                 title="Remove"
+                aria-label={`Remove ${SLOT_LABELS[slot]}`}
                 className="build-card-remove"
               >
                 ✕

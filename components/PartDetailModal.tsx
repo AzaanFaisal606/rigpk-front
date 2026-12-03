@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { getPartDetails, type Part, type PartDetails } from "@/lib/api";
 import PartDetail from "./PartDetail";
+import ModalBackdrop from "./ui/ModalBackdrop";
 
 export { nameFontPx } from "./PartDetail";
 export { fullImageUrl } from "@/lib/part-page";
@@ -63,13 +64,12 @@ export default function PartDetailModal({ part, onClose }: { part: Part; onClose
   }, [onClose]);
 
   return createPortal(
-    <div className="pdm-backdrop" onClick={onClose}>
+    <ModalBackdrop className="pdm-backdrop" onClose={onClose}>
       <div
         className="pdm"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        onClick={e => e.stopPropagation()}
       >
         <PartDetail
           part={part}
@@ -85,7 +85,7 @@ export default function PartDetailModal({ part, onClose }: { part: Part; onClose
           }
         />
       </div>
-    </div>,
+    </ModalBackdrop>,
     document.body
   );
 }

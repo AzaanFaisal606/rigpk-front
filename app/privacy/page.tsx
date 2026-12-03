@@ -45,6 +45,7 @@ export default function PrivacyPage() {
           <ul className="privacy-list">
             <li>the builds you save, with each part, its price when you saved it and the quantity;</li>
             <li>the parts you bookmark;</li>
+            <li>the status line you write on your account page;</li>
             <li>
               the results of live availability checks you run on a saved build (in stock or not,
               and the retailer&apos;s price at that moment).

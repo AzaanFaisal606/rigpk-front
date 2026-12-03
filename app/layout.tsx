@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Fragment_Mono } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
+import { AUTH_INIT_SCRIPT } from "@/lib/auth-hint";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import { SITE_URL } from "@/lib/seo";
 import { Analytics } from "@vercel/analytics/next";
@@ -71,11 +72,11 @@ export default function RootLayout({
     <html
       lang="en"
       className={`${heros.variable} ${fragmentMono.variable} h-full antialiased`}
-      // The theme script below sets data-theme before hydration.
+      // The script below sets data-theme and data-auth before hydration.
       suppressHydrationWarning
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT + ";" + AUTH_INIT_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col text-[var(--text)]">
         <script

@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { ChevronDown } from "lucide-react";
+import { useAuthSession } from "@/lib/auth-session";
+import Avatar from "./Avatar";
 import ThemeButton from "./ThemeButton";
 
 // /market and /prebuilts read searchParams, so every prefetch is an uncached
@@ -44,15 +46,55 @@ export default function Navbar() {
             {NAV_LINKS.map(l => (
               <NavButton key={l.href} href={l.href} prefetch={l.prefetch} active={l.match(pathname)}>{l.label}</NavButton>
             ))}
+            <NavSignIn pathname={pathname} />
           </nav>
 
-          {/* Mobile: the same four collapsed into one dropdown. */}
+          {/* Mobile: the same collapsed into one dropdown. */}
           <MobileNavMenu pathname={pathname} />
 
           <ThemeButton />
+          <NavAvatar pathname={pathname} />
         </div>
       </div>
     </header>
+  );
+}
+
+/**
+ * "Sign in", one more nav button. It is in the server HTML; `--wait` lets CSS
+ * hide it before the first paint for a browser that has signed in.
+ */
+function NavSignIn({ pathname }: { pathname: string }) {
+  const { status } = useAuthSession();
+  if (status === "signed-in") return null;
+  return (
+    <NavButton
+      href="/signin"
+      prefetch={false}
+      active={pathname === "/signin"}
+      className={status === "loading" ? "navbar-signin--wait" : undefined}
+    >
+      Sign in
+    </NavButton>
+  );
+}
+
+/** The account's avatar, last in the bar. An empty disc holds its place until the session is in. */
+function NavAvatar({ pathname }: { pathname: string }) {
+  const { status, session } = useAuthSession();
+  if (status === "signed-out") return null;
+  if (status === "loading") return <span className="avatar-link avatar-link--wait" aria-hidden="true" />;
+  return (
+    <Link
+      href="/account"
+      prefetch={false}
+      aria-label="Your account"
+      title="Your account"
+      aria-current={pathname === "/account" ? "page" : undefined}
+      className="avatar-link"
+    >
+      <Avatar id={session.user.avatar} />
+    </Link>
   );
 }
 
@@ -64,18 +106,21 @@ function NavButton({
   href,
   prefetch,
   active,
+  className,
   children,
 }: {
   href: string;
   prefetch?: boolean;
   active: boolean;
+  className?: string;
   children: React.ReactNode;
 }) {
   return (
     <Link
       href={href}
       prefetch={prefetch}
-      className={navButtonClass(active)}
+      aria-current={active ? "page" : undefined}
+      className={className ? `${navButtonClass(active)} ${className}` : navButtonClass(active)}
     >
       <span className="skew-label">{children}</span>
     </Link>
@@ -86,6 +131,7 @@ function MobileNavMenu({ pathname }: { pathname: string }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const current = NAV_LINKS.find(l => l.match(pathname));
+  const { status } = useAuthSession();
 
   useEffect(() => {
     if (!open) return;
@@ -145,6 +191,25 @@ function MobileNavMenu({ pathname }: { pathname: string }) {
               </Link>
             );
           })}
+          {status === "signed-out" ? (
+            <Link
+              href="/signin"
+              prefetch={false}
+              onClick={() => setOpen(false)}
+              className="navbar-menu-item"
+            >
+              Sign in
+            </Link>
+          ) : (
+            <Link
+              href="/account"
+              prefetch={false}
+              onClick={() => setOpen(false)}
+              className="navbar-menu-item"
+            >
+              Your account
+            </Link>
+          )}
         </nav>
       )}
     </div>

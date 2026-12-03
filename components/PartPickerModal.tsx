@@ -4,10 +4,11 @@ import { useState, useEffect, useCallback, useRef, useId, type KeyboardEvent as 
 import { motion } from "framer-motion";
 import { getParts, getFilterOptions } from "@/lib/api";
 import type { Part, FilterOptions, PartsParams, PartsResult } from "@/lib/api";
-import type { SlotKey } from "@/app/build/page";
-import { SLOT_LABELS, SLOT_CATEGORY } from "@/app/build/page";
+import type { SlotKey } from "@/lib/types";
+import { SLOT_LABELS, SLOT_CATEGORY } from "@/lib/slots";
 import { DEFAULT_SORT, SOURCES } from "@/lib/constants";
 import { ComicDropdown } from "@/components/ui/ComicDropdown";
+import ModalBackdrop from "@/components/ui/ModalBackdrop";
 import { PriceRangeFilter } from "@/components/ui/PriceRangeFilter";
 import { specDropdowns } from "@/lib/filter-options";
 import { MODELS, modelDropdownOptions } from "@/lib/models";
@@ -29,6 +30,8 @@ function toPrice(v: string): number | undefined {
 }
 
 type PartsOk = Extract<PartsResult, { ok: true }>;
+
+const MotionBackdrop = motion.create(ModalBackdrop);
 
 interface Props {
   slot: SlotKey;
@@ -236,11 +239,11 @@ export default function PartPickerModal({ slot, currentPart, platformFilters, sa
     .map(([, value]) => value);
 
   return (
-    <motion.div
+    <MotionBackdrop
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      onClick={onClose}
+      onClose={onClose}
       className="picker-backdrop"
     >
       <motion.div
@@ -253,7 +256,6 @@ export default function PartPickerModal({ slot, currentPart, platformFilters, sa
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.97 }}
         transition={{ duration: 0.15 }}
-        onClick={(e) => e.stopPropagation()}
         // Max height and shadow size change on phones (.picker-dialog in
         // globals.css) so they can take more of the screen.
         className="picker-dialog"
@@ -425,6 +427,6 @@ export default function PartPickerModal({ slot, currentPart, platformFilters, sa
           />
         </div>
       </motion.div>
-    </motion.div>
+    </MotionBackdrop>
   );
 }

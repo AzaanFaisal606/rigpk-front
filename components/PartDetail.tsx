@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
-import { Heart, Share2 } from "lucide-react";
+import { Share2 } from "lucide-react";
 import type { Part, PartDetails } from "@/lib/api";
 import { fullImageUrl, modelForPart, partChips, partPath } from "@/lib/part-page";
 import { isSafeHref } from "@/lib/safe-url";
 import { SITE_URL, storeName } from "@/lib/seo";
+import SaveMark from "./SaveMark";
 
 type Tab = "overview" | "highlights" | "specs";
 
@@ -79,7 +80,6 @@ interface Props {
  */
 export default function PartDetail({ part, details, failed, variant, titleId, checked, closeButton, onLeave }: Props) {
   const [tab, setTab] = useState<Tab | null>(null);
-  const [liked, setLiked] = useState(false);
   const [copied, setCopied] = useState(false);
   const [imgSrc, setImgSrc] = useState(part.thumbnail_url ? fullImageUrl(part.thumbnail_url) : null);
 
@@ -145,7 +145,7 @@ export default function PartDetail({ part, details, failed, variant, titleId, ch
             </span>
             {closeButton}
           </div>
-          <Heading id={titleId} className="pdm-name" style={{ fontSize: nameFontPx(part.name) }}>
+          <Heading id={titleId} className="pdm-name" style={{ "--name-px": `${nameFontPx(part.name)}px` } as CSSProperties}>
             {words.join(" ")}{words.length ? " " : ""}<span className="pdm-name-last">{last}</span>
           </Heading>
           {chips.length > 0 && <div className="pdm-chips">{chips.map(c => <Chip key={c} label={c} />)}</div>}
@@ -175,16 +175,9 @@ export default function PartDetail({ part, details, failed, variant, titleId, ch
                 >
                   <span className="skew-label-6">Buy at {store} ↗</span>
                 </a>
+                <SaveMark part={part} className="pdm-icon-btn pdm-mark" />
                 <button
-                  className="pdm-icon-btn"
-                  onClick={() => setLiked(l => !l)}
-                  aria-label="Like"
-                  aria-pressed={liked}
-                >
-                  <Heart size={16} color={liked ? "#dc2626" : "var(--text)"} fill={liked ? "#dc2626" : "none"} />
-                </button>
-                <button
-                  className={copied ? "pdm-icon-btn pdm-icon-btn--copied" : "pdm-icon-btn"}
+                  className={copied ? "pdm-icon-btn pdm-share pdm-icon-btn--copied" : "pdm-icon-btn pdm-share"}
                   onClick={handleShare}
                   aria-label={copied ? "Link copied" : "Share"}
                 >

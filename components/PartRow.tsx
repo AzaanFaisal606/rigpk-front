@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
 import { Cpu, HardDrive, MemoryStick, MonitorPlay, Zap, Box, CircuitBoard, Wind, Database, Monitor } from "lucide-react";
 import type { Part } from "@/lib/api";
-import { SOURCES } from "@/lib/constants";
+import { SOURCE_SHORT } from "@/lib/constants";
 import { partPath } from "@/lib/part-slug";
 import { isSafeHref } from "@/lib/safe-url";
+import { usePartPopup } from "@/lib/hooks/usePartPopup";
 import PartDetailModal from "./PartDetailModal";
+import SaveMark from "./SaveMark";
 
 const CATEGORY_ICONS: Record<string, React.ElementType> = {
   gpu:         MonitorPlay,
@@ -21,26 +22,10 @@ const CATEGORY_ICONS: Record<string, React.ElementType> = {
   monitor:     Monitor,
 };
 
-const SOURCE_SHORT: Record<string, string> = Object.fromEntries(
-  SOURCES.map(s => [s.key, s.label])
-);
-
 function formatPrice(p: number | null): string {
   if (p === null) return "Out of stock";
   return "Rs\u00a0" + p.toLocaleString("en-PK");
 }
-
-/**
- * The history entry a popup pushed carries { rigpkPart: id }. Matching the
- * path alone would also fire on a direct visit to the real part page.
- */
-function ownsEntry(id: number, path: string): boolean {
-  return window.location.pathname === path &&
-    (window.history.state as { rigpkPart?: number } | null)?.rigpkPart === id;
-}
-
-/** The one row whose popup is open: a part listed twice on a page opens once. */
-let claimant: object | null = null;
 
 export default function PartRow({ part }: { part: Part }) {
   const Icon = CATEGORY_ICONS[part.category] ?? Cpu;
@@ -57,34 +42,7 @@ export default function PartRow({ part }: { part: Part }) {
   // third-party content, so they pass isSafeHref first.
   const path = partPath(part);
   const retailer = isSafeHref(part.url) ? part.url : undefined;
-  const [open, setOpen] = useState(false);
-  const token = useRef<object>({});
-
-  // Back/Forward drive the popup: leaving our entry closes it, landing on it
-  // again (e.g. Back from the model page link) reopens it. The same check
-  // runs on mount, because returning to the list remounts the rows.
-  useEffect(() => {
-    const me = token.current;
-    const sync = () => {
-      const want = ownsEntry(part.id, path) && (claimant === null || claimant === me);
-      if (want) claimant = me;
-      else if (claimant === me) claimant = null;
-      setOpen(want);
-    };
-    if (ownsEntry(part.id, path)) queueMicrotask(sync);
-    window.addEventListener("popstate", sync);
-    return () => {
-      window.removeEventListener("popstate", sync);
-      if (claimant === me) claimant = null;
-    };
-  }, [part.id, path]);
-
-  // Closing steps back through the entry the popup added, so the list's own
-  // URL (filters, search, page) is restored exactly and Forward still works.
-  const close = useCallback(() => {
-    if (ownsEntry(part.id, path)) window.history.back();
-    else setOpen(false);
-  }, [part.id, path]);
+  const { open, close, openPopup } = usePartPopup(part);
 
   // A plain click opens the popup and puts the part URL in the address bar
   // without a navigation: the list underneath is untouched.
@@ -95,9 +53,7 @@ export default function PartRow({ part }: { part: Part }) {
       if (retailer) window.open(retailer, "_blank", "noopener,noreferrer");
       return;
     }
-    window.history.pushState({ rigpkPart: part.id }, "", path);
-    claimant = token.current;
-    setOpen(true);
+    openPopup();
   }
 
   function pointRetailer(e: React.SyntheticEvent<HTMLAnchorElement>) {
@@ -168,6 +124,8 @@ export default function PartRow({ part }: { part: Part }) {
         </span>
       </div>
     </a>
+    {/* After the link, never inside it; CSS pulls it up over the row. */}
+    <SaveMark part={part} className="mark-btn--row" />
     {/* Sibling, not child: React events from the portal would otherwise
         bubble to the row's onClick and swallow clicks on the Buy link. */}
     {open && <PartDetailModal part={part} onClose={close} />}
