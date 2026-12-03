@@ -4661,9 +4661,10 @@ a.status-btn { display: inline-block; }
 }
 .site-footer-mark span { color: #de5198; }
 .site-footer-tag { margin: 12px 0 0; font-size: 0.875rem; }
+.site-footer-legal { display: flex; gap: 16px; margin: 10px 0 0; font-size: 0.8125rem; }
 .site-footer-nav { display: flex; flex-wrap: wrap; gap: 12px 24px; font-size: 0.875rem; font-weight: 700; }
-.site-footer-nav a { color: #ececf0; text-decoration: none; }
-.site-footer-nav a:hover { color: #de5198; text-decoration: underline; text-underline-offset: 3px; }
+:is(.site-footer-nav, .site-footer-legal) a { color: #ececf0; text-decoration: none; }
+:is(.site-footer-nav, .site-footer-legal) a:hover { color: #de5198; text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 640px) {
   .site-footer { padding: 40px 16px 44px; }
   .site-footer-inner { flex-direction: column; align-items: flex-start; }
@@ -5461,19 +5462,28 @@ a.status-btn { display: inline-block; }
 .avatar-fill { fill: var(--purple); }
 .avatar-glyph {
   fill: none;
-  stroke: var(--on-maroon);
-  stroke-width: 2.6;
-  stroke-linecap: square;
-  color: var(--on-maroon);
+  stroke: #fff;
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
+/* Strokes: thin, bold, blocky, dashed. Fills: solid white, maroon (hides what
+   it covers), and a maroon line on white. */
+.av-t { stroke-width: 1.7; }
+.av-b { stroke-width: 2.9; }
+.av-k { stroke-width: 2.7; stroke-linecap: butt; stroke-linejoin: miter; }
+.av-d { stroke-dasharray: 3 3; }
+.av-w { fill: #fff; stroke: none; }
+.av-m { fill: var(--purple); }
+.av-x { stroke: var(--purple); stroke-width: 1.5; }
 /* Before the session is in, the cached HTML holds both ends of the bar and
    html[data-auth] (lib/auth-hint.ts) says which one this browser gets. */
 :root[data-auth] .navbar-signin--wait, :root:not([data-auth]) .avatar-link--wait { display: none; }
 .avatar-link {
   position: relative;
   display: block;
-  width: 35px;
-  height: 35px;
+  width: 36px;
+  height: 36px;
   flex: none;
   border: 2px solid var(--ink);
   border-radius: 50%;
@@ -5490,6 +5500,38 @@ a.status-btn { display: inline-block; }
 }
 
 /* ── end: Avatar ─────────────────────────────────────────── */
+
+/* ── Avatar picker (components/account/AvatarPicker.tsx) ─── */
+/* Chrome is the part picker's. Above the navbar, like the build modal. */
+.picker-backdrop:has(> .avp) { z-index: 900; }
+.avp { width: 540px; }
+.avp-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 18px;
+  padding-block: 22px 26px;
+  overflow-y: auto;
+}
+.avp-pick {
+  padding: 0;
+  aspect-ratio: 1;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: var(--purple);
+  box-shadow: 3px 3px 0 var(--shadow);
+  cursor: pointer;
+}
+.avp-pick .avatar-disc { width: 100%; height: 100%; }
+.avp-pick:hover { transform: translate(-2px, -2px); box-shadow: 5px 5px 0 var(--shadow); }
+.avp-pick[aria-pressed="true"] { outline: 4px solid var(--purple-text); outline-offset: 3px; }
+.avp-pick:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+.avp-err { margin: 0; padding-block: 0 18px; font-size: 14px; font-weight: 700; color: #dc2626; }
+:root[data-theme="dark"] .avp-err { color: #ff7272; }
+@media (max-width: 640px) {
+  .avp-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; padding-block: 16px 20px; }
+}
+
+/* ── end: Avatar picker ──────────────────────────────────── */
 
 /* ── Account page (components/account/) ──────────────────── */
 
@@ -5695,7 +5737,7 @@ a.status-btn { display: inline-block; }
 }
 .acc-edit-text { display: block; overflow-wrap: anywhere; }
 .acc-edit-pen { width: 16px; height: 16px; color: var(--purple-text); opacity: 0; transition: opacity 0.12s; pointer-events: none; }
-.acc-edit-btn:hover .acc-edit-pen, .acc-edit-btn:focus-visible .acc-edit-pen { opacity: 1; }
+:is(.acc-edit-btn, .acc-ava-btn):is(:hover, :focus-visible) .acc-edit-pen { opacity: 1; }
 .acc-edit .acc-edit-btn[data-quiet]:focus-visible { outline: none; }
 @media (hover: none) { .acc-edit-pen { opacity: 0.55; } }
 /* While typing, the drawn text stays and the field over it shows only its
@@ -5782,6 +5824,10 @@ a.status-btn { display: inline-block; }
 .acc-ava { position: absolute; z-index: 6; left: calc(63.6% - 176px); bottom: -12px; width: 218px; height: 218px; pointer-events: none; }
 .acc-ava-shade { position: absolute; inset: 0; border-radius: 50%; }
 .acc-ava-shade { background: var(--shadow); transform: translate(8px, 8px); }
+.acc-ava-btn { position: absolute; inset: 0; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; pointer-events: auto; }
+.acc-ava-btn:focus-visible { outline: 3px solid var(--purple-text); outline-offset: 4px; }
+/* The text fields' pencil, on the paper beside the disc: it wouldn't show on the maroon. */
+.acc-ava-btn .acc-edit-pen { position: absolute; left: 3%; top: 3%; width: 22px; height: 22px; }
 .acc-ava-disc {
   position: absolute;
   inset: 0;

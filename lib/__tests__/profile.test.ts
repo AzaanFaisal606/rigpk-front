@@ -55,8 +55,8 @@ describe("displayNameOf / statusLineOf", () => {
 });
 
 it("isAvatarId takes only known ids", () => {
-  expect(isAvatarId("mouse")).toBe(true);
-  for (const bad of ["", "cat", null, undefined, 3]) expect(isAvatarId(bad)).toBe(false);
+  for (const id of ["mouse", "cat", "jingle-truck"]) expect(isAvatarId(id)).toBe(true);
+  for (const bad of ["", "dog", "constructor", null, undefined, 3]) expect(isAvatarId(bad)).toBe(false);
 });
 
 describe("fitName", () => {

@@ -8,9 +8,32 @@ export const NAME_LINES = 3;
 export const STATUS_LIMIT = 40;
 export const DEFAULT_STATUS = "salary aanay do.";
 
-/** The avatars that exist. Anything else is refused on write and ignored on read. */
-export const AVATAR_IDS = ["mouse"] as const;
-export type AvatarId = (typeof AVATAR_IDS)[number];
+/** The avatars that exist, with their names. Anything else is refused on write and ignored on read. */
+export const AVATARS = {
+  mouse: "Mouse",
+  gpu: "Toasty GPU",
+  crt: "Cool CRT",
+  cpu: "All-seeing CPU",
+  tower: "Overclocked tower",
+  paste: "Thermal paste",
+  phone: "Brick phone",
+  ghost: "Ghost gamer",
+  cat: "Headset cat",
+  owl: "Night owl",
+  markhor: "Markhor",
+  ufo: "PC abduction",
+  astronaut: "Astronaut",
+  chai: "Power chai",
+  rickshaw: "Rickshaw",
+  "jingle-truck": "Jingle truck",
+  patang: "LAN patang",
+  cricket: "Fireball",
+  "load-shedding": "Load-shedding",
+  samosa: "Samosa",
+} as const;
+export type AvatarId = keyof typeof AVATARS;
+export const AVATAR_IDS = Object.keys(AVATARS) as AvatarId[];
+export const DEFAULT_AVATAR: AvatarId = "mouse";
 
 export interface ProfileUser {
   name?: string | null;

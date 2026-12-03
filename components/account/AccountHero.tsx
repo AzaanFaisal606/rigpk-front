@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import localFont from "next/font/local";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
+import { Pencil } from "lucide-react";
 import Avatar from "@/components/Avatar";
 import DiagLines from "@/components/DiagLines";
 import { updateProfile, type SessionUser } from "@/lib/auth-client";
@@ -17,6 +19,8 @@ import { Panel } from "./bits";
 import { offsetIn } from "./offset";
 
 gsap.registerPlugin(useGSAP);
+
+const AvatarPicker = dynamic(() => import("./AvatarPicker"), { ssr: false });
 
 // The caret and the selection are as tall as the face says it is, and Heros
 // says 1.43em. Same file, trimmed to its letters. The two overrides differ by
@@ -88,6 +92,8 @@ export default function AccountHero({ user, parts, builds, value, onLeave }: Pro
   const [typedName, setTypedName] = useState<string | null>(null);
   const [typedStatus, setTypedStatus] = useState<string | null>(null);
   const [room, setRoom] = useState<Room | null>(null);
+  const [picking, setPicking] = useState(false);
+  const closePicker = useCallback(() => setPicking(false), []);
   const name = displayNameOf(user);
   const status = statusLineOf(user);
   const fallbackName = displayNameOf({ name: user.name });
@@ -215,10 +221,20 @@ export default function AccountHero({ user, parts, builds, value, onLeave }: Pro
           />
         </span>
       </div>
-      <div ref={ava} className="acc-ava" aria-hidden="true">
+      <div ref={ava} className="acc-ava">
         <span className="acc-ava-shade" />
-        <Avatar id={user.avatar} className="acc-ava-disc" />
+        <button
+          type="button"
+          className="acc-ava-btn"
+          onClick={() => setPicking(true)}
+          aria-label="Change avatar"
+          aria-haspopup="dialog"
+        >
+          <Avatar id={user.avatar} className="acc-ava-disc" />
+          <Pencil className="acc-edit-pen" strokeWidth={2.4} strokeLinecap="square" strokeLinejoin="miter" aria-hidden="true" />
+        </button>
       </div>
+      {picking && <AvatarPicker current={user.avatar} onClose={closePicker} />}
     </div>
   );
 }
