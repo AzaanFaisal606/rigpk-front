@@ -773,11 +773,11 @@ html[data-filtering="1"] .pb-browser-wrapper {
   color: white;
   box-shadow: var(--gloss), 2px 2px 0 var(--shadow);
 }
-/* Hover is desktop-only: the mobile menu button never changed on hover. */
-.navbar-nav .navbar-nav-btn:hover {
+/* Links only: the mobile menu button never changed on hover. */
+a.navbar-nav-btn:hover {
   background: color-mix(in srgb, var(--purple) 6%, transparent);
 }
-.navbar-nav .navbar-nav-btn--active:hover { background: var(--purple-hover); }
+a.navbar-nav-btn--active:hover { background: var(--purple-hover); }
 .navbar-menu-btn-label {
   display: inline-flex;
   align-items: center;
@@ -5703,7 +5703,8 @@ a.status-btn { display: inline-block; }
 .acc-edit-pen { width: 16px; height: 16px; color: var(--purple-text); opacity: 0; transition: opacity 0.12s; pointer-events: none; }
 :is(.acc-edit-btn, .acc-ava-btn):is(:hover, :focus-visible) .acc-edit-pen { opacity: 1; }
 .acc-edit .acc-edit-btn[data-quiet]:focus-visible { outline: none; }
-@media (hover: none) { .acc-edit-pen { opacity: 0.55; } }
+/* A touch screen has no hover to reveal it on, and a tap would leave it stuck. */
+@media (hover: none), (pointer: coarse) { :is(.acc-name, .acc-bubble, .acc-ava) .acc-edit-pen { display: none; } }
 /* While typing, the drawn text stays and the field over it shows only its
    caret and selection. */
 .acc-edit--on .acc-edit-text { white-space: pre-wrap; min-width: 1ch; }
@@ -6175,7 +6176,7 @@ a.status-btn { display: inline-block; }
   .acc-name { left: 20px; top: 24px; right: 16px; }
   .acc-name--aura { -webkit-text-stroke-width: 16px; }
   .acc-name .acc-edit-pen { left: auto; right: -14px; bottom: -4px; }
-  .acc-acts { left: 20px; bottom: 16px; flex-direction: column; align-items: flex-start; max-width: 150px; }
+  .acc-acts { left: 20px; bottom: 26px; flex-direction: column; align-items: flex-start; max-width: 150px; }
   .acc-confirm { left: 14px; right: 14px; bottom: calc(var(--cut) + 14px); width: auto; max-width: 480px; z-index: 8; }
   .acc-hero:has(.acc-confirm) :is(.acc-ava, .acc-bubble) { visibility: hidden; }
   .acc-ava { left: auto; right: 14px; bottom: calc(var(--low) - 50px); width: var(--ava); height: var(--ava); }

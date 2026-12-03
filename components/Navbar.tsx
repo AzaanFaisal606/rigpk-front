@@ -46,12 +46,12 @@ export default function Navbar() {
             {NAV_LINKS.map(l => (
               <NavButton key={l.href} href={l.href} prefetch={l.prefetch} active={l.match(pathname)}>{l.label}</NavButton>
             ))}
-            <NavSignIn pathname={pathname} />
           </nav>
 
           {/* Mobile: the same collapsed into one dropdown. */}
           <MobileNavMenu pathname={pathname} />
 
+          <NavSignIn pathname={pathname} />
           <ThemeButton />
           <NavAvatar pathname={pathname} />
         </div>
@@ -61,8 +61,9 @@ export default function Navbar() {
 }
 
 /**
- * "Sign in", one more nav button. It is in the server HTML; `--wait` lets CSS
- * hide it before the first paint for a browser that has signed in.
+ * "Sign in", one more nav button, left of the theme button at every width. It is
+ * in the server HTML; `--wait` lets CSS hide it before the first paint for a
+ * browser that has signed in.
  */
 function NavSignIn({ pathname }: { pathname: string }) {
   const { status } = useAuthSession();
@@ -131,7 +132,6 @@ function MobileNavMenu({ pathname }: { pathname: string }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const current = NAV_LINKS.find(l => l.match(pathname));
-  const { status } = useAuthSession();
 
   useEffect(() => {
     if (!open) return;
@@ -191,25 +191,6 @@ function MobileNavMenu({ pathname }: { pathname: string }) {
               </Link>
             );
           })}
-          {status === "signed-out" ? (
-            <Link
-              href="/signin"
-              prefetch={false}
-              onClick={() => setOpen(false)}
-              className="navbar-menu-item"
-            >
-              Sign in
-            </Link>
-          ) : (
-            <Link
-              href="/account"
-              prefetch={false}
-              onClick={() => setOpen(false)}
-              className="navbar-menu-item"
-            >
-              Your account
-            </Link>
-          )}
         </nav>
       )}
     </div>
