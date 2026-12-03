@@ -26,3 +26,14 @@ export const CATALOG_REVALIDATE = 2592000;
 
 /** `fetch` options for scraped data. */
 export const CATALOG_FETCH = { revalidate: CATALOG_REVALIDATE, tags: [CATALOG_TAG] };
+
+/**
+ * For fetches on pages rendered on every visit (market lists, prebuilts). Next
+ * serves those a stale entry once before refetching, however old it is, so the
+ * refresh script deletes this tag instead of marking it stale: no list shows a
+ * part the last scrape delisted.
+ */
+export const LIVE_TAG = "catalog-live";
+
+/** The hour only bounds a bad-but-200 reply (Turso's empty answer); scrapes change the data. */
+export const LIVE_FETCH = { revalidate: 3600, tags: [LIVE_TAG] };

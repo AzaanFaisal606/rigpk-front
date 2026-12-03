@@ -91,7 +91,7 @@ function buildOnce(): Promise<ModelMenuData> {
  * entry across requests and pages until the next scrape: every market page
  * carries the menu, and the thumbnail checks are too slow to repeat per render.
  */
-const getCachedMenuData = unstable_cache(buildOnce, ["model-menu-data-v5"], {
+const getCachedMenuData = unstable_cache(buildOnce, ["model-menu-data-v6"], {
   revalidate: CATALOG_REVALIDATE,
   tags: [CATALOG_TAG],
 });

@@ -19,10 +19,8 @@ import {
   modelTitle,
   partsForModel,
   seriesOf,
-  siblings,
   summarizeModel,
   type ModelCategory,
-  type ModelEntry,
 } from "@/lib/models";
 import { SITE_URL } from "@/lib/seo";
 import { failOrRender } from "@/lib/keep-stale";
@@ -43,31 +41,9 @@ export async function modelMetadata(category: ModelCategory, slug: string): Prom
     alternates: { canonical: url },
     openGraph: { title, description, url },
     // An out-of-stock page is thin; keep it out of the index until stock
-    // returns, but let crawlers follow its sibling links.
+    // returns, but let crawlers follow the model menu's links.
     ...((!res.ok || summary.count === 0) && { robots: { index: false, follow: true } }),
   };
-}
-
-function SiblingLinks({ current }: { current: ModelEntry }) {
-  return (
-    <nav
-      aria-label={`Other ${seriesOf(current).label} models`}
-      className="landing-siblings landing-siblings--labelled"
-    >
-      <span className="landing-series">
-        {seriesOf(current).label}
-      </span>
-      {siblings(current).map(m => (
-        <Link prefetch={false}
-          key={m.slug}
-          href={modelPath(m)}
-          className="landing-sibling"
-        >
-          <span className="skew-label">{m.label}</span>
-        </Link>
-      ))}
-    </nav>
-  );
 }
 
 /** One GPU or CPU model's prices across every store. Shared by /gpu/[model] and /cpu/[model]. */
@@ -164,8 +140,6 @@ export default async function ModelPage({ category, slug }: { category: ModelCat
           </div>
         ) : (
           <>
-            <SiblingLinks current={e} />
-
             <ModelListings parts={parts} label={e.label} seriesLabel={seriesOf(e).label} />
 
             {faqs.length > 0 && (

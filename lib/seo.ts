@@ -132,7 +132,7 @@ export function prebuiltDescription(
   const specs = [cpu, gpu, ram, storage].filter(Boolean).join(", ");
 
   const store = storeName(p.source);
-  const price = p.price_pkr != null ? `${formatPkr(p.price_pkr)} at ${store}` : `Sold by ${store}`;
+  const price = p.price_pkr != null ? `${formatPkr(p.price_pkr)} at ${store}` : `Out of stock at ${store}`;
   const lead = specs ? `${specs}. ${price}.` : `${cleanPrebuiltName(p.name)}. ${price}.`;
   return `${lead} Compare pre-built gaming PC prices in Pakistan on RigPK.`;
 }

@@ -64,6 +64,8 @@ export interface SitePrice {
   price_pkr: number | null;
   is_active: boolean;
   as_of: string | null;
+  /** The last scrape of its store couldn't re-check it. */
+  stale?: boolean;
 }
 
 /** An item as every /api/me/builds route returns it. Both are null if the part row is gone. */

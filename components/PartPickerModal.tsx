@@ -1,17 +1,19 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef, useId, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { motion } from "framer-motion";
+import { useState, useEffect, useCallback, useMemo, useRef, useId, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { motion, useIsPresent } from "framer-motion";
 import { getParts, getFilterOptions } from "@/lib/api";
-import type { Part, FilterOptions, PartsParams, PartsResult } from "@/lib/api";
+import type { Part, FilterOptions, PartsParams } from "@/lib/api";
 import type { SlotKey } from "@/lib/types";
 import { SLOT_LABELS, SLOT_CATEGORY } from "@/lib/slots";
 import { DEFAULT_SORT, SOURCES } from "@/lib/constants";
+import StaleChip from "@/components/ui/StaleChip";
 import { ComicDropdown } from "@/components/ui/ComicDropdown";
 import ModalBackdrop from "@/components/ui/ModalBackdrop";
 import { PriceRangeFilter } from "@/components/ui/PriceRangeFilter";
 import { specDropdowns } from "@/lib/filter-options";
-import { MODELS, modelDropdownOptions } from "@/lib/models";
+import { modelBySlug, modelDropdownOptions } from "@/lib/models";
+import { addPage, emptyStream, mergeStreams, PICKER_PAGE, type PickerStream } from "@/lib/picker-pages";
 import { initialFilters, splitFilters, type PickerState } from "@/lib/picker-state";
 
 const SORT_OPTIONS = [
@@ -21,15 +23,11 @@ const SORT_OPTIONS = [
 
 const SOURCE_OPTIONS = SOURCES.map(s => ({ value: s.key, label: s.label }));
 
-const PAGE = 50;
-
 /** "150,000" -> 150000; empty or no digits -> no bound. */
 function toPrice(v: string): number | undefined {
   const digits = v.replace(/\D/g, "");
   return digits ? Number(digits) : undefined;
 }
-
-type PartsOk = Extract<PartsResult, { ok: true }>;
 
 const MotionBackdrop = motion.create(ModalBackdrop);
 
@@ -49,9 +47,15 @@ interface Props {
 export default function PartPickerModal({ slot, currentPart, platformFilters, saved, onStateChange, onSelect, onClose }: Props) {
   const category = SLOT_CATEGORY[slot];
   const hasModels = category === "gpu" || category === "cpu";
-  const [parts, setParts] = useState<Part[]>([]);
-  const [total, setTotal] = useState(0);
-  // The modal mounts fresh on every open and picks up where this slot's
+  function offersModel(slug: string, socket?: string): boolean {
+    return hasModels && modelDropdownOptions(category, socket).some(o => o.value === slug);
+  }
+  const isPresent = useIsPresent();
+  const [streams, setStreams] = useState<PickerStream[]>([]);
+  const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
+  // The next page, loaded as the list nears its end.
+  const [more, setMore] = useState<"idle" | "loading" | "failed">("idle");
+  // The modal mounts fresh for every slot it opens on and picks up where this slot's
   // picker left off (lib/picker-state.ts). The build's platform is applied
   // on top unless the user cleared that exact value last time.
   const [search, setSearch] = useState(saved?.search ?? "");
@@ -60,11 +64,15 @@ export default function PartPickerModal({ slot, currentPart, platformFilters, sa
   const [activeFilters, setActiveFilters] = useState<Record<string, string>>(
     () => initialFilters(saved, platformFilters)
   );
-  const [modelSlug, setModelSlug] = useState(saved?.modelSlug ?? "");
+  const [modelSlug, setModelSlug] = useState(() => {
+    // The build's socket may have changed since: a model it no longer offers
+    // would match nothing and couldn't be seen in its own dropdown.
+    const slug = saved?.modelSlug ?? "";
+    return offersModel(slug, initialFilters(saved, platformFilters).socket) ? slug : "";
+  });
   const [minPrice, setMinPrice] = useState(saved?.minPrice ?? "");
   const [maxPrice, setMaxPrice] = useState(saved?.maxPrice ?? "");
   const [source, setSource] = useState(saved?.source ?? "");
-  const [loading, setLoading] = useState(true);
 
   const dialogRef = useRef<HTMLDivElement>(null);
   const headingId = useId();
@@ -80,7 +88,9 @@ export default function PartPickerModal({ slot, currentPart, platformFilters, sa
   // be dropped back at the top of the page.
   useEffect(() => {
     return () => {
-      previousFocusRef.current?.focus?.();
+      // Another slot's picker may already be open over this one's exit.
+      if (document.activeElement?.closest('[role="dialog"]')) return;
+      previousFocusRef.current?.focus?.({ preventScroll: true });
     };
   }, []);
 
@@ -150,17 +160,13 @@ export default function PartPickerModal({ slot, currentPart, platformFilters, sa
   // a debounce alone only narrows.
   const abortRef = useRef<AbortController | null>(null);
 
-  const loadParts = useCallback(async () => {
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
-
-    setLoading(true);
-    const model = modelSlug ? MODELS.find(m => m.category === category && m.slug === modelSlug) : undefined;
+  /** The next page of every stream that has one, or null if any request failed. */
+  const fetchPages = useCallback(async (from: PickerStream[], signal: AbortSignal) => {
+    const vram = modelBySlug(category, modelSlug)?.vram;
     const base: PartsParams = {
       category,
       sort,
-      limit: PAGE,
+      limit: PICKER_PAGE,
       q: debouncedSearch || undefined,
       include_specs: true,
       source: source || undefined,
@@ -168,35 +174,72 @@ export default function PartPickerModal({ slot, currentPart, platformFilters, sa
       max_price: toPrice(maxPrice),
       // The cooler slot wants CPU coolers; case fans share the category.
       exclude_type: category === "cooling" && !activeFilters.type ? "Fan/Accessory" : undefined,
-      signal: controller.signal,
+      signal,
       ...activeFilters,
       // A VRAM-variant model ("RTX 4060 Ti 16GB") is its model plus a VRAM.
-      ...(model?.vram && { vram: model.vram }),
+      ...(vram && { vram }),
     };
-    // /api/parts takes one model value, and a K/KF pair is two, so a model
-    // page's worth of listings is one request per value, merged here.
-    const results = await Promise.all(
-      (model?.models ?? [undefined]).map(name => getParts({ ...base, model: name }))
-    );
-    if (controller.signal.aborted) return; // superseded by a newer request
-
-    if (results.every((r): r is PartsOk => r.ok)) {
-      const dir = sort === "price_desc" ? -1 : 1;
-      const items = results
-        .flatMap(r => r.items)
-        .sort((a, b) => dir * ((a.price_pkr ?? 0) - (b.price_pkr ?? 0)))
-        .slice(0, PAGE);
-      setParts(items);
-      setTotal(results.reduce((n, r) => n + r.total, 0));
-    } else {
-      setParts([]);
-      setTotal(0);
-    }
-    setLoading(false);
+    const next = await Promise.all(from.map(async (s) => {
+      if (s.done) return s;
+      const res = await getParts({ ...base, model: s.model, offset: s.offset || undefined });
+      return res.ok ? addPage(s, res.items, res.total) : null;
+    }));
+    return next.every(s => s !== null) ? next : null;
   }, [category, sort, activeFilters, debouncedSearch, modelSlug, source, minPrice, maxPrice]);
 
+  const loadParts = useCallback(async () => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    setStatus("loading");
+    setMore("idle");
+    // /api/parts takes one model value, and a K/KF pair is two, so a model's
+    // listings are one stream per value, merged for display.
+    const models: (string | undefined)[] = modelBySlug(category, modelSlug)?.models ?? [undefined];
+    const next = await fetchPages(models.map(emptyStream), controller.signal);
+    if (controller.signal.aborted) return; // superseded by a newer request
+    setStreams(next ?? []);
+    setStatus(next ? "ready" : "failed");
+  }, [category, modelSlug, fetchPages]);
+
+  const parts = useMemo(() => mergeStreams(streams, sort), [streams, sort]);
+  const total = streams.reduce((n, s) => n + s.total, 0);
+  const hasMore = status === "ready" && streams.some(s => !s.done);
+
+  const loadMore = useCallback(async () => {
+    const controller = abortRef.current;
+    if (!controller || controller.signal.aborted) return;
+    setMore("loading");
+    const next = await fetchPages(streams, controller.signal);
+    if (controller.signal.aborted) return; // the filters changed: not this list's page
+    if (next) setStreams(next);
+    setMore(next ? "idle" : "failed");
+  }, [streams, fetchPages]);
+
+  // Load the next page a little before the list runs out. Re-observed after
+  // every page: an observer reports once on observe(), so a page too short to
+  // push the sentinel away still leads to the next one. A failed page waits
+  // for its Retry button.
+  const listRef = useRef<HTMLDivElement>(null);
+  const sentinelRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    // `loadParts` calls `setLoading(true)` before its first `await`, which
+    const sentinel = sentinelRef.current;
+    if (!hasMore || more !== "idle" || !sentinel) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        observer.disconnect();
+        void loadMore();
+      },
+      { root: listRef.current, rootMargin: "0px 0px 500px 0px" },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMore, more, loadMore]);
+
+  useEffect(() => {
+    // `loadParts` sets its loading state before its first `await`, which
     // would otherwise run synchronously inside this effect's body
     // (react-hooks/set-state-in-effect). Deferring the call to a microtask
     // keeps it out of the effect's own call stack without any visible delay.
@@ -213,12 +256,21 @@ export default function PartPickerModal({ slot, currentPart, platformFilters, sa
   }, [onClose]);
 
   function setFilter(key: string, value: string) {
+    // A model on another socket, or sold as another VRAM size, would leave
+    // the list empty (or ignore the new choice).
+    if (key === "socket" && !offersModel(modelSlug, value)) setModelSlug("");
+    if (key === "vram" && value && modelBySlug(category, modelSlug)?.vram) setModelSlug("");
     setActiveFilters((prev) => {
       const next = { ...prev };
       if (value) next[key] = value;
       else delete next[key];
       return next;
     });
+  }
+
+  function pickModel(slug: string) {
+    if (modelBySlug(category, slug)?.vram) setFilter("vram", "");
+    setModelSlug(slug);
   }
 
   function clearPlatform() {
@@ -244,7 +296,8 @@ export default function PartPickerModal({ slot, currentPart, platformFilters, sa
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       onClose={onClose}
-      className="picker-backdrop"
+      // Closing: the fading sheet must not swallow a click on the next slot.
+      className={isPresent ? "picker-backdrop" : "picker-backdrop picker-backdrop--leaving"}
     >
       <motion.div
         ref={dialogRef}
@@ -301,7 +354,7 @@ export default function PartPickerModal({ slot, currentPart, platformFilters, sa
                 label="Model"
                 active={modelSlug}
                 options={modelOptions}
-                onSelect={setModelSlug}
+                onSelect={pickModel}
                 onClear={() => setModelSlug("")}
               />
             )}
@@ -348,12 +401,20 @@ export default function PartPickerModal({ slot, currentPart, platformFilters, sa
         </div>
 
         {/* Part list */}
-        <div className="picker-list">
-          {loading ? (
+        <div ref={listRef} className="picker-list">
+          {status === "loading" ? (
             <div className="mono picker-list-msg">
               Loading…
             </div>
-          ) : parts.length === 0 ? (
+          ) : status === "failed" ? (
+            <div className="picker-list-msg" role="alert">
+              <p className="mono">{"// SEARCH FAILED"}</p>
+              <p className="picker-fail-text">The server couldn&rsquo;t be reached. This doesn&rsquo;t mean there are no parts.</p>
+              <button type="button" className="status-btn status-btn--primary" onClick={loadParts}>
+                <span className="skew-label">Retry</span>
+              </button>
+            </div>
+          ) : parts.length === 0 && !hasMore ? (
             <div className="mono picker-list-msg">
               No parts found
             </div>
@@ -364,6 +425,9 @@ export default function PartPickerModal({ slot, currentPart, platformFilters, sa
                 <div
                   key={part.id}
                   className={`picker-row${isCurrent ? " picker-row--current" : ""}`}
+                  // The whole row picks; its button is the keyboard's way in
+                  // and reaches this by bubbling.
+                  onClick={() => onSelect(part)}
                 >
                   {/* Thumbnail */}
                   <div className="picker-thumb">
@@ -372,6 +436,8 @@ export default function PartPickerModal({ slot, currentPart, platformFilters, sa
                         src={part.thumbnail_url}
                         alt={part.name}
                         referrerPolicy="no-referrer"
+                        loading="lazy"
+                        decoding="async"
                         className="picker-thumb-img"
                       />
                     ) : (
@@ -386,6 +452,7 @@ export default function PartPickerModal({ slot, currentPart, platformFilters, sa
                       {part.name}
                     </p>
                     <p className="picker-specs">
+                      <StaleChip stale={part.stale} />
                       {Object.values(part.specs ?? {}).filter(Boolean).slice(0, 3).join(" · ")}
                     </p>
                   </div>
@@ -401,7 +468,7 @@ export default function PartPickerModal({ slot, currentPart, platformFilters, sa
 
                   {/* Select button */}
                   <button
-                    onClick={() => onSelect(part)}
+                    type="button"
                     className={`picker-select${isCurrent ? " picker-select--current" : ""}`}
                   >
                     {isCurrent ? "Selected ✓" : "Select"}
@@ -411,12 +478,21 @@ export default function PartPickerModal({ slot, currentPart, platformFilters, sa
               );
             })
           )}
+          {hasMore && (
+            <div ref={sentinelRef} className="picker-more" role="status">
+              {more === "failed" ? (
+                <button type="button" className="status-btn status-btn--secondary" onClick={loadMore}>
+                  <span className="skew-label">Couldn&rsquo;t load more. Retry</span>
+                </button>
+              ) : <span className="mono">Loading more…</span>}
+            </div>
+          )}
         </div>
 
         {/* Footer */}
         <div className="picker-pad picker-footer">
           <span className="mono picker-count">
-            {total} {SLOT_LABELS[slot]}s found
+            {status === "ready" && `${total} ${SLOT_LABELS[slot]}s found`}
           </span>
           <ComicDropdown
             label="Sort"

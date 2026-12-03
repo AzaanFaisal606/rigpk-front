@@ -167,7 +167,9 @@ export default function FilterBar({
     [clientPathActive, params, pathname]
   );
 
-  const specDropdownList = specDropdowns(filterOptions);
+  // GPU and CPU models are picked in the "Shop by model" pulldown. An old link
+  // that carries a model keeps its dropdown, so the filter can be cleared.
+  const specDropdownList = specDropdowns(filterOptions, params.has("model") ? [] : ["model"]);
 
   // Category options
   const categoryOptions = [

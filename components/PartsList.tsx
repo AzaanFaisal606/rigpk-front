@@ -4,7 +4,6 @@ import FilterBar from "@/components/FilterBar";
 import PartRow from "@/components/PartRow";
 import MarketSearchResults from "@/components/MarketSearchResults";
 import MarketResultsMeta from "@/components/MarketResultsMeta";
-import FacetLinks from "@/components/FacetLinks";
 import ModelPulldown from "@/components/ModelPulldown";
 import { getParts } from "@/lib/api";
 import { str } from "@/lib/utils";
@@ -27,11 +26,9 @@ interface Props {
   baseParams?: Record<string, string>;
   /** H1 override for facet pages. */
   heading?: string;
-  /** Slug of the facet page being shown, highlighted in the popular chips. */
-  activeFacet?: string;
 }
 
-export default async function PartsList({ category, searchParams, baseParams, heading: headingOverride, activeFacet }: Props) {
+export default async function PartsList({ category, searchParams, baseParams, heading: headingOverride }: Props) {
   const resolvedCategory = category ?? str(searchParams.category);
   const source   = str(searchParams.source);
   const sort     = (str(searchParams.sort) as "price_asc" | "price_desc") ?? DEFAULT_SORT;
@@ -146,8 +143,6 @@ export default async function PartsList({ category, searchParams, baseParams, he
             )
           )}
         </div>
-
-        {category && <FacetLinks category={category} activeFacet={activeFacet} />}
 
         {/* Parts list card — bigger shadow like PartPickerModal */}
         <div className="market-list-card">

@@ -63,6 +63,7 @@ onAuthHintCleared(reset);
 function failureText(status: number, adding: boolean): string {
   if (status === 409) return "You can save up to 200 parts. Remove one first.";
   if (status === 404) return "This part is no longer on RigPK.";
+  if (status === 410) return "This part just sold out, so it can't be saved.";
   if (status === 401) return "Your sign-in couldn't be confirmed. Try again.";
   return adding ? "Couldn't save the part. Try again." : "Couldn't remove the part. Try again.";
 }
@@ -87,7 +88,7 @@ async function settle(partId: number, onSignedOut?: () => void): Promise<boolean
       ok = false;
       setNotice(partId, failureText(res.status, target));
       // Gone for good: no point coming back to it.
-      if (res.status === 404 || res.status === 409) finishPending(partId);
+      if ([404, 409, 410].includes(res.status)) finishPending(partId);
       break;
     }
     if (target) confirmed.add(partId);

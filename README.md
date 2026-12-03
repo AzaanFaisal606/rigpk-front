@@ -41,7 +41,7 @@ maroon accent (`--purple: #873260`). The tokens live in `app/globals.css`.
 | `/build` | PC builder with compatibility banner and share links |
 | `/prebuilts` · `/prebuilts/[id]` | Prebuilt browser and detail page |
 | `/gaming-pc-under/[budget]` | Budget pages (100k/150k/200k/300k) |
-| `/gpu/[model]` · `/cpu/[model]` | Model price pages (70, catalog in `lib/models.ts`) |
+| `/gpu/[model]` · `/cpu/[model]` | Model price pages (158, catalog in `lib/models.ts`) |
 | `/trends` | Price trend sparklines and drill-down |
 
 `proxy.ts` (Next 16's renamed middleware) turns unknown categories, filters, budgets and models

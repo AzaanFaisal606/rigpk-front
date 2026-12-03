@@ -93,7 +93,7 @@ describe("toggle", () => {
     expect(store().isSaved(3)).toBe(false);
   });
 
-  it.each([[0, /Try again/], [409, /200/]])("rolls back on %i and says why", async (status, text) => {
+  it.each([[0, /Try again/], [409, /200/], [410, /sold out/]])("rolls back on %i and says why", async (status, text) => {
     store().start();
     await flush();
     api.addBookmark.mockResolvedValue(fail(status as number));
@@ -205,8 +205,8 @@ describe("pending bookmark", () => {
     expect(pending.peekPending()).not.toBeNull();
   });
 
-  it("is dropped at the cap, and leaves a pending build alone", async () => {
-    api.addBookmark.mockResolvedValue(fail(409));
+  it.each([404, 409, 410])("is dropped on %i", async (status) => {
+    api.addBookmark.mockResolvedValue(fail(status));
     pending.stashPending({ kind: "bookmark", partId: 8 });
     store().start();
     await flush();

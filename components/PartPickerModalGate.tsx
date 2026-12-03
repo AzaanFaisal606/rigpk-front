@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { AnimatePresence } from "framer-motion";
 import PartPickerModal from "@/components/PartPickerModal";
 import type { SlotKey } from "@/lib/types";
@@ -23,10 +24,23 @@ interface Props {
 // the modal's JS — and framer-motion itself — never ships in the initial
 // /build bundle, only fetching once a slot is actually clicked (Perf #8).
 export default function PartPickerModalGate({ activeSlot, currentPart, platformFilters, saved, onStateChange, onSelect, onClose }: Props) {
+  // The page behind stays put while the picker is open. Held here, not in the
+  // modal: two modals overlap for a moment when one slot follows another.
+  const open = activeSlot !== null;
+  useEffect(() => {
+    if (!open) return;
+    const { overflow } = document.body.style;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = overflow; };
+  }, [open]);
+
   return (
     <AnimatePresence>
       {activeSlot && (
+        // Keyed by slot: without it, a slot opened while the last picker is
+        // still fading out reuses that picker, filters and all.
         <PartPickerModal
+          key={activeSlot}
           slot={activeSlot}
           currentPart={currentPart}
           platformFilters={platformFilters}

@@ -8,6 +8,7 @@ import { isSafeHref } from "@/lib/safe-url";
 import { usePartPopup } from "@/lib/hooks/usePartPopup";
 import PartDetailModal from "./PartDetailModal";
 import SaveMark from "./SaveMark";
+import StaleChip from "./ui/StaleChip";
 
 const CATEGORY_ICONS: Record<string, React.ElementType> = {
   gpu:         MonitorPlay,
@@ -112,6 +113,7 @@ export default function PartRow({ part }: { part: Part }) {
             {part.condition.toUpperCase()}
           </span>
         )}
+        <StaleChip stale={part.stale} />
         <span className="mono truncate part-row-source">
           {SOURCE_SHORT[part.source] ?? part.source}
         </span>

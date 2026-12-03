@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import PCThumb from "./PCThumb";
+import StaleChip from "./ui/StaleChip";
 import type { Prebuilt } from "@/lib/prebuilts-api";
 
 function truncate(s: string | undefined, n: number): string {
@@ -63,12 +64,13 @@ export default function PrebuiltCard({ prebuilt }: Props) {
         </div>
 
         {/* Component chips */}
-        {c && (
+        {(c || prebuilt.stale) && (
           <div className="pb-card-chips">
-            {c.cpu      && <Chip label={truncate(c.cpu, 30)} />}
-            {c.gpu      && <Chip label={truncate(c.gpu, 30)} />}
-            {c.ram      && <Chip label={truncate(c.ram, 30)} />}
-            {c.storage  && <Chip label={truncate(c.storage, 30)} />}
+            <StaleChip stale={prebuilt.stale} />
+            {c?.cpu     && <Chip label={truncate(c.cpu, 30)} />}
+            {c?.gpu     && <Chip label={truncate(c.gpu, 30)} />}
+            {c?.ram     && <Chip label={truncate(c.ram, 30)} />}
+            {c?.storage && <Chip label={truncate(c.storage, 30)} />}
           </div>
         )}
 

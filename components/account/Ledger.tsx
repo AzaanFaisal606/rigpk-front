@@ -6,6 +6,7 @@ import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import PartDetailModal from "@/components/PartDetailModal";
 import SaveMark from "@/components/SaveMark";
+import StaleChip from "@/components/ui/StaleChip";
 import { CATEGORIES, SOURCE_SHORT } from "@/lib/constants";
 import { usePartPopup } from "@/lib/hooks/usePartPopup";
 import type { BookmarkedPart } from "@/lib/me-api";
@@ -72,6 +73,7 @@ function LedgerRow({ part }: { part: BookmarkedPart }) {
         </a>
         <span className="acc-line-src">
           {SOURCE_SHORT[part.source] ?? part.source}
+          <StaleChip stale={!gone && part.stale} />
           {seen && <span className="acc-date">{seen}</span>}
         </span>
       </div>
@@ -83,7 +85,7 @@ function LedgerRow({ part }: { part: BookmarkedPart }) {
       ) : (
         <span className="acc-htag">{formatRs(part.price_pkr)}</span>
       )}
-      <SaveMark part={part} className="acc-mark" />
+      <SaveMark part={part} outOfStock={gone} className="acc-mark" />
       {open && <PartDetailModal part={gone ? { ...part, price_pkr: null } : part} onClose={close} />}
     </li>
   );

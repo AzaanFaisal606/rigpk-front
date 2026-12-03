@@ -17,7 +17,7 @@ interface PageProps {
 // URL and rely on the backend 404ing it (M27).
 function parseId(id: string): number | null {
   const n = Number(id);
-  return Number.isInteger(n) && n > 0 ? n : null;
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -32,6 +32,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     title,
     description,
     alternates: { canonical: url },
+    // Delisted or unpriced: kept for old links, out of the index.
+    ...(prebuilt.price_pkr === null && { robots: { index: false, follow: true } }),
     openGraph: {
       title,
       description,

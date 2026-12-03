@@ -101,7 +101,7 @@ function NavBox({ label, sub, art, onClick }: { label: string; sub: string; art:
 /**
  * Drill-down menu: GPU/CPU › brand › series › model. Every level is in the
  * HTML from the first render and only the current one is shown (`hidden`),
- * so crawlers see all 70 model links while the pulldown is closed.
+ * so crawlers see every model link while the pulldown is closed.
  */
 export default function ModelMenu({ data, activeSlug, initialPath = [] }: Props) {
   const [path, setPath] = useState<string[]>(initialPath);

@@ -92,7 +92,7 @@ describe("prebuiltDescription", () => {
       components: null,
     });
     expect(d).toContain("Ryzen 5 2600, GTX 1660 Super.");
-    expect(d).toContain("Sold by Zestro Gaming.");
+    expect(d).toContain("Out of stock at Zestro Gaming.");
   });
 });
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { currentPrice } from "@/lib/api";
 import { fullImageUrl, nameFontPx } from "@/components/PartDetailModal";
 
 describe("nameFontPx", () => {
@@ -21,5 +22,18 @@ describe("fullImageUrl", () => {
   it("leaves other CDNs alone", () => {
     const u = "https://www.pakbyte.pk/cdn/shop/files/x-450x450.jpg?v=1";
     expect(fullImageUrl(u)).toBe(u);
+  });
+});
+
+describe("currentPrice", () => {
+  const body = { overview: null, highlights: [], specs: [] };
+  it.each([
+    ["unchanged before the check, or after a failed one", null, 100],
+    ["unchanged when stock isn't known", { ...body, is_active: null, price_pkr: null }, 100],
+    ["the new price", { ...body, is_active: true, price_pkr: 90 }, 90],
+    ["nothing when delisted", { ...body, is_active: false, price_pkr: 90 }, null],
+    ["nothing when unpriced", { ...body, is_active: true, price_pkr: null }, null],
+  ])("%s", (_, details, want) => {
+    expect(currentPrice({ price_pkr: 100 }, details)).toBe(want);
   });
 });

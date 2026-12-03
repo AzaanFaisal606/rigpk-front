@@ -1,4 +1,5 @@
 import { Check, CircleSlash } from "lucide-react";
+import StaleChip from "@/components/ui/StaleChip";
 import { SOURCE_SHORT } from "@/lib/constants";
 import type { CurrentPrice, SavedBuildItemWithCurrent } from "@/lib/me-api";
 import { isSafeHref } from "@/lib/safe-url";
@@ -71,6 +72,8 @@ export default function PriceRow({ item, diff, before }: {
         ) : (
           <span className="bm-src">{source}</span>
         )}
+        {/* A live check is newer than the scrape the chip is about. */}
+        <StaleChip stale={!oos && item.current?.from !== "check" && item.site?.stale} />
       </span>
       <span className="bm-when">
         {diff && before ? (

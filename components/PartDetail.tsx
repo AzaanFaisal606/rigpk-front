@@ -1,13 +1,14 @@
 "use client";
 
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { Share2 } from "lucide-react";
-import type { Part, PartDetails } from "@/lib/api";
+import { currentPrice, getPartDetails, type Part, type PartDetails } from "@/lib/api";
 import { fullImageUrl, modelForPart, partChips, partPath } from "@/lib/part-page";
 import { isSafeHref } from "@/lib/safe-url";
 import { SITE_URL, storeName } from "@/lib/seo";
 import SaveMark from "./SaveMark";
+import StaleChip from "./ui/StaleChip";
 
 type Tab = "overview" | "highlights" | "specs";
 
@@ -83,6 +84,22 @@ export default function PartDetail({ part, details, failed, variant, titleId, ch
   const [copied, setCopied] = useState(false);
   const [imgSrc, setImgSrc] = useState(part.thumbnail_url ? fullImageUrl(part.thumbnail_url) : null);
 
+  // The page is cached (ISR) and can be one visit old, so it asks once what the
+  // popup's details already say. A failed check changes nothing.
+  const [recheck, setRecheck] = useState<PartDetails | null>(null);
+  useEffect(() => {
+    if (variant !== "page") return;
+    const ctrl = new AbortController();
+    getPartDetails(part.id, ctrl.signal).then(d => {
+      if (!ctrl.signal.aborted) setRecheck(d);
+    });
+    return () => ctrl.abort();
+  }, [variant, part.id]);
+  const fresh = variant === "page" ? recheck : details;
+  const price = currentPrice(part, fresh);
+  const outOfStock = price === null;
+  const stale = !outOfStock && (fresh?.stale ?? part.stale);
+
   const href = isSafeHref(part.url) ? part.url : undefined;
   const store = storeName(part.source);
   const chips = partChips(part);
@@ -140,8 +157,11 @@ export default function PartDetail({ part, details, failed, variant, titleId, ch
         <div className="pdm-info">
           <div className="pdm-info-top">
             <span className="pdm-meta">
-              {part.source} {"//"} {part.category.toUpperCase()}
-              {part.condition ? ` · ${part.condition.toUpperCase()}` : ""}
+              {part.source} {"//"} {part.category.toUpperCase()}{" "}
+              {part.condition && (
+                <span className="px-1.5 py-px part-row-badge part-row-badge--cond">{part.condition.toUpperCase()}</span>
+              )}
+              <StaleChip stale={stale} />
             </span>
             {closeButton}
           </div>
@@ -163,19 +183,19 @@ export default function PartDetail({ part, details, failed, variant, titleId, ch
           <div className="pdm-buy">
             <div className="pdm-buy-bar">◼ PRICE · {store.toUpperCase()}</div>
             <div className="pdm-buy-body">
-              <div className={part.price_pkr === null ? "pdm-price pdm-price--oos" : "pdm-price"}>
-                {formatPrice(part.price_pkr)}
+              <div className={outOfStock ? "pdm-price pdm-price--oos" : "pdm-price"}>
+                {formatPrice(price)}
               </div>
               <div className="pdm-buy-row">
                 <a
                   href={href}
                   target={href ? "_blank" : undefined}
                   rel={href ? "noopener noreferrer" : undefined}
-                  className="pdm-buy-btn"
+                  className={outOfStock ? "pdm-buy-btn buy-btn--oos" : "pdm-buy-btn"}
                 >
-                  <span className="skew-label-6">Buy at {store} ↗</span>
+                  <span className="skew-label-6">{outOfStock ? "View" : "Buy"} at {store} ↗</span>
                 </a>
-                <SaveMark part={part} className="pdm-icon-btn pdm-mark" />
+                <SaveMark part={part} outOfStock={outOfStock} className="pdm-icon-btn pdm-mark" />
                 <button
                   className={copied ? "pdm-icon-btn pdm-share pdm-icon-btn--copied" : "pdm-icon-btn pdm-share"}
                   onClick={handleShare}
@@ -184,7 +204,7 @@ export default function PartDetail({ part, details, failed, variant, titleId, ch
                   <Share2 size={16} color={copied ? "white" : "var(--text)"} />
                 </button>
               </div>
-              {checked && (
+              {checked && price === part.price_pkr && (
                 <div className="pdm-checked">Price checked {checked}</div>
               )}
             </div>

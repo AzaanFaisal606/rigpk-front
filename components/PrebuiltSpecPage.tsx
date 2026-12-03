@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Heart, Share2 } from "lucide-react";
 import ComicFrame from "./ComicFrame";
 import PCThumb from "./PCThumb";
+import StaleChip from "./ui/StaleChip";
 import { derivePrebuiltTags } from "@/lib/prebuilt-tags";
 import type { Prebuilt } from "@/lib/prebuilts-api";
 import { GameBenchmarksPanel } from "@/components/ui/GameBenchmarksPanel";
@@ -49,6 +50,7 @@ export default function PrebuiltSpecPage({ prebuilt }: Props) {
   // Scraped url — reject anything that isn't http(s): before it reaches href (L7).
   const buyHref = isSafeHref(prebuilt.url) ? prebuilt.url : undefined;
 
+  const outOfStock = prebuilt.price_pkr === null;
   const specRows = SPEC_ORDER.filter(key => c[key]);
   const scrapedDate = prebuilt.scraped_at
     ? new Date(prebuilt.scraped_at).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
@@ -96,6 +98,7 @@ export default function PrebuiltSpecPage({ prebuilt }: Props) {
           {/* Source */}
           <div className="pbsp-source">
             {prebuilt.source} {"//"}
+            <StaleChip stale={!outOfStock && prebuilt.stale} />
           </div>
 
           {/* Title — max 2 lines */}
@@ -118,7 +121,7 @@ export default function PrebuiltSpecPage({ prebuilt }: Props) {
               <span className="pbsp-bar-label">
                 ◼ PRICE · LISTED ON {prebuilt.source.toUpperCase()}
               </span>
-              {scrapedDate && (
+              {scrapedDate && !outOfStock && (
                 <span className="pbsp-card-date">
                   {scrapedDate}
                 </span>
@@ -127,10 +130,10 @@ export default function PrebuiltSpecPage({ prebuilt }: Props) {
 
             {/* Body */}
             <div className="pbsp-card-body">
-              <div className="pbsp-price">
-                {prebuilt.price_pkr
-                  ? `Rs ${prebuilt.price_pkr.toLocaleString("en-PK")}`
-                  : "—"}
+              <div className={outOfStock ? "pbsp-price pbsp-price--oos" : "pbsp-price"}>
+                {prebuilt.price_pkr === null
+                  ? "Out of stock"
+                  : `Rs ${prebuilt.price_pkr.toLocaleString("en-PK")}`}
               </div>
 
               <div className="pbsp-actions">
@@ -139,10 +142,10 @@ export default function PrebuiltSpecPage({ prebuilt }: Props) {
                   href={buyHref}
                   target={buyHref ? "_blank" : undefined}
                   rel={buyHref ? "noopener noreferrer" : undefined}
-                  className="pbsp-buy-btn"
+                  className={outOfStock ? "pbsp-buy-btn buy-btn--oos" : "pbsp-buy-btn"}
                 >
                   <span className="skew-label-6">
-                    Buy at {prebuilt.source} ↗
+                    {outOfStock ? "View" : "Buy"} at {prebuilt.source} ↗
                   </span>
                 </a>
 

@@ -1,6 +1,6 @@
 import type { SlotKey } from "@/lib/types";
 import type { SearchIndexPayload } from "@/lib/search-index";
-import { CATALOG_FETCH } from "@/lib/catalog-cache";
+import { CATALOG_FETCH, LIVE_FETCH } from "@/lib/catalog-cache";
 export type { SlotKey };
 
 export const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -97,6 +97,8 @@ export interface Part {
   specs: PartSpecs | null;
   /** "Used" / "Open Box" / "Refurbished"; null or absent means new. */
   condition?: string | null;
+  /** The last scrape of its store couldn't re-check it, so it was kept as it was. */
+  stale?: boolean;
 }
 
 export type PartsResult =
@@ -156,13 +158,13 @@ export async function getParts(params: PartsParams = {}): Promise<PartsResult> {
   }
   try {
     // A search result must never be cached. One backend hiccup used to pin an
-    // empty result to a query string for 30s, so retyping the same query kept
+    // empty result to a query string, so retyping the same query kept
     // returning nothing — the "sometimes works, sometimes doesn't" report.
     const res = await fetch(
       `${API_BASE}/api/parts?${query}`,
       params.q
         ? { cache: "no-store", signal: params.signal }
-        : { next: { revalidate: 30 }, signal: params.signal },
+        : { next: LIVE_FETCH, signal: params.signal },
     );
     if (!res.ok) return { ok: false, error: "http", status: res.status };
     const data = await res.json();
@@ -213,7 +215,7 @@ export async function getFilterOptions(category: string): Promise<FilterOptions>
   try {
     const res = await fetch(
       `${API_BASE}/api/parts/filters?category=${category}`,
-      { next: { revalidate: 300 } },
+      { next: LIVE_FETCH },
     );
     if (!res.ok) return {};
     return res.json();
@@ -274,22 +276,28 @@ export interface PartDetails {
   highlights: string[];
   /** [group | null, label, value], labels as the retailer wrote them. */
   specs: [string | null, string, string][];
+  /** Stock and price as of this request; null or absent when not known. */
+  is_active?: boolean | null;
+  price_pkr?: number | null;
+  stale?: boolean;
 }
 
-// One fetch per part per page session: reopening a popup is instant and costs
-// no extra row reads.
-const detailsCache = new Map<number, PartDetails>();
+/** Today's price, null when out of stock. `part` is whatever list or page it was opened from, maybe an old copy. */
+export function currentPrice(part: Pick<Part, "price_pkr">, details: PartDetails | null): number | null {
+  if (typeof details?.is_active !== "boolean") return part.price_pkr;
+  return details.is_active ? details.price_pkr ?? null : null;
+}
 
-/** Resolves null on a network/HTTP failure (the popup shows a retry-later note). */
+/**
+ * Resolves null on a network/HTTP failure (the popup shows a retry-later note).
+ * The browser's HTTP cache makes a reopened popup instant for 5 minutes (the
+ * endpoint's max-age); nothing here may keep it longer, or stock goes stale.
+ */
 export async function getPartDetails(id: number, signal?: AbortSignal): Promise<PartDetails | null> {
-  const hit = detailsCache.get(id);
-  if (hit) return hit;
   try {
     const res = await fetch(`${API_BASE}/api/parts/${id}/details`, { signal });
     if (!res.ok) return null;
-    const data = (await res.json()) as PartDetails;
-    detailsCache.set(id, data);
-    return data;
+    return (await res.json()) as PartDetails;
   } catch {
     return null;
   }

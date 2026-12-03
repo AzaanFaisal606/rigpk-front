@@ -92,7 +92,6 @@ export default async function FacetPage({ params, searchParams }: PageProps) {
             searchParams={{ ...resolvedParams, ...baseParams }}
             baseParams={baseParams}
             heading={title}
-            activeFacet={facet.slug}
           />
         </Suspense>
       </main>

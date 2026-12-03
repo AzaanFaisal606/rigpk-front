@@ -14,7 +14,8 @@ interface ComicDropdownProps {
   active: string;
   options: DropdownOption[];
   onSelect: (value: string) => void;
-  onClear: () => void;
+  /** Left out when something is always selected: no Clear row. */
+  onClear?: () => void;
 }
 
 export function ComicDropdown({
@@ -25,7 +26,7 @@ export function ComicDropdown({
   onClear,
 }: ComicDropdownProps) {
   const [open, setOpen] = useState(false);
-  const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
+  const [coords, setCoords] = useState<{ top: number; left: number; maxHeight?: number } | null>(null);
   const [activeIndex, setActiveIndex] = useState(-1);
   const btnRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -65,18 +66,20 @@ export function ComicDropdown({
   // Once the panel has a size, keep it on screen. A trigger near the right
   // edge (a wrapped filter row on a phone) slides it back in; a trigger near
   // the bottom (Sort in the /build picker's footer) opens it upward, when
-  // there is room above.
+  // there is room above; with room on neither side it is cut to what's left
+  // below, so its last options can still be scrolled to.
   useLayoutEffect(() => {
     if (!open || !coords || !panelRef.current || !btnRef.current) return;
     const p = panelRef.current.getBoundingClientRect();
-    let { top, left } = coords;
+    let { top, left, maxHeight } = coords;
     const overflowX = p.right - (document.documentElement.clientWidth - 8);
     if (overflowX > 0) left = Math.max(8, left - overflowX);
     if (p.bottom > window.innerHeight - 8) {
       const above = btnRef.current.getBoundingClientRect().top - 4 - p.height;
       if (above >= 8) top = above;
+      else maxHeight = Math.max(96, window.innerHeight - 8 - p.top);
     }
-    if (top !== coords.top || left !== coords.left) setCoords({ top, left });
+    if (top !== coords.top || left !== coords.left || maxHeight !== coords.maxHeight) setCoords({ top, left, maxHeight });
   }, [open, coords]);
 
   // The trigger can sit in a sideways scroller (the market bar, the /build
@@ -204,9 +207,9 @@ export function ComicDropdown({
       role="listbox"
       aria-label={label}
       className="comic-dropdown-panel"
-      style={{ top: coords.top, left: coords.left }}
+      style={{ top: coords.top, left: coords.left, maxHeight: coords.maxHeight }}
     >
-      {isActive && (
+      {isActive && onClear && (
         <button
           onClick={() => { onClear(); setOpen(false); }}
           className="comic-dropdown-clear"

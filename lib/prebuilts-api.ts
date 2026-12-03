@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { API_BASE } from "@/lib/api";
+import { LIVE_FETCH } from "@/lib/catalog-cache";
 
 export interface PrebuiltComponents {
   cpu?: string;
@@ -21,6 +22,10 @@ export interface Prebuilt {
   price_pkr: number | null;
   components: PrebuiltComponents | null;
   scraped_at: string;
+  /** The last scrape of its store couldn't re-check it, so it was kept as it was. */
+  stale?: boolean;
+  /** Only sent for a single prebuilt: lists hold active ones. */
+  is_active?: boolean;
 }
 
 export interface PrebuiltsParams {
@@ -39,7 +44,7 @@ export type PrebuiltsResult =
   | { ok: true; items: Prebuilt[]; total: number }
   | { ok: false; error: "network" | "http"; status?: number };
 
-/** Data-cache options for the fetch; the default 30s window suits the live browser. */
+/** Data-cache options for the fetch; the default suits dynamic pages. */
 export interface FetchCacheOptions {
   revalidate?: number;
   tags?: string[];
@@ -47,7 +52,7 @@ export interface FetchCacheOptions {
 
 export async function getPrebuilts(
   params: PrebuiltsParams = {},
-  opts: FetchCacheOptions = {}
+  opts: FetchCacheOptions = LIVE_FETCH
 ): Promise<PrebuiltsResult> {
   const qs = new URLSearchParams();
   if (params.source)                qs.set("source", params.source);
@@ -61,9 +66,8 @@ export async function getPrebuilts(
   if (params.offset != null)        qs.set("offset", String(params.offset));
 
   try {
-    const res = await fetch(`${API_BASE}/api/prebuilts?${qs}`, {
-      next: { revalidate: opts.revalidate ?? 30, tags: opts.tags },
-    });
+    // A search result is never cached (see getParts).
+    const res = await fetch(`${API_BASE}/api/prebuilts?${qs}`, params.q ? { cache: "no-store" } : { next: opts });
     if (!res.ok) return { ok: false, error: "http", status: res.status };
     const data = await res.json();
     return { ok: true, items: data.items, total: data.total };
@@ -105,16 +109,16 @@ export async function getAllPrebuiltsUnder(
 // network call explicitly, rather than relying on Next's fetch-option-match
 // dedup (fragile: any future divergence in options silently doubles load on
 // the most-linked page type) (M27).
+//
+// Null only when there is no such prebuilt; a backend failure throws, so it
+// shows the error page instead of a 404. A delisted one comes back with no
+// price: its last one isn't an offer.
 export const getPrebuilt = cache(async function getPrebuilt(
   id: number
 ): Promise<Prebuilt | null> {
-  try {
-    const res = await fetch(`${API_BASE}/api/prebuilts/${id}`, {
-      next: { revalidate: 60 },
-    });
-    if (!res.ok) return null;
-    return res.json();
-  } catch {
-    return null;
-  }
+  const res = await fetch(`${API_BASE}/api/prebuilts/${id}`, { next: LIVE_FETCH });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`prebuilt ${id}: backend returned ${res.status}`);
+  const prebuilt = (await res.json()) as Prebuilt;
+  return prebuilt.is_active === false ? { ...prebuilt, price_pkr: null } : prebuilt;
 });

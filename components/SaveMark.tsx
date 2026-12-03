@@ -9,6 +9,8 @@ import { draw, FACETS, LASTS, pose, REST, VIEW_H, VIEW_W, type Drawing, type Mov
 interface Props {
   part: { id: number; name: string };
   className?: string;
+  /** Can't be saved, only un-saved. */
+  outOfStock?: boolean;
 }
 
 /**
@@ -58,8 +60,9 @@ function redraw(g: SVGGElement, to: Drawing) {
   });
 }
 
-function MarkButton({ part, className }: Props) {
+function MarkButton({ part, className, outOfStock }: Props) {
   const { saved, error, toggle } = useBookmark(part.id);
+  const blocked = !!outOfStock && !saved;
   const [run, setRun] = useState<{ move: Move; id: number } | null>(null);
   const live = useRef<SVGGElement>(null);
   // Set by the visitor's own click: the bookmarks filling in when the saved
@@ -112,9 +115,10 @@ function MarkButton({ part, className }: Props) {
         className={className ? `mark-btn ${className}` : "mark-btn"}
         aria-pressed={saved}
         aria-label={saved ? `Remove ${part.name} from saved parts` : `Save ${part.name}`}
-        title={saved ? "Remove from saved parts" : "Save part"}
+        title={saved ? "Remove from saved parts" : blocked ? "Out of stock, can't be saved" : "Save part"}
+        disabled={blocked}
         data-moving={run ? "" : undefined}
-        onPointerEnter={(e) => { if (e.pointerType === "mouse" && !run) play("sway"); }}
+        onPointerEnter={(e) => { if (e.pointerType === "mouse" && !run && !blocked) play("sway"); }}
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();

@@ -27,6 +27,7 @@ export default function BuildPartPopup({ item, register }: {
     thumbnail_url: item.thumbnail_url,
     price_pkr: item.site?.is_active ? item.site.price_pkr : null,
     specs: null,
+    stale: item.site?.stale,
   };
   return <PartDetailModal part={part} onClose={close} />;
 }

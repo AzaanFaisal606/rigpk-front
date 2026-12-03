@@ -1059,44 +1059,6 @@ a.status-btn { display: inline-block; }
   display: inline-block;
 }
 
-/* Popular-filter chips (components/FacetLinks.tsx). */
-.facet-links {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin: -4px 0 20px;
-}
-.facet-links-label {
-  font-family: var(--mono);
-  font-size: 9px;
-  font-weight: 800;
-  color: var(--text-dim);
-  letter-spacing: 2px;
-  text-transform: uppercase;
-  margin-right: 2px;
-}
-.facet-chip {
-  padding: 5px 11px;
-  border: 2px solid var(--ink);
-  box-shadow: 2px 2px 0 var(--shadow);
-  background: var(--paper);
-  color: var(--text);
-  font-family: var(--sans);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: -0.005em;
-  text-decoration: none;
-  transform: skewX(-8deg);
-  display: inline-block;
-  white-space: nowrap;
-}
-.facet-chip[aria-current="page"] {
-  box-shadow: var(--gloss), 2px 2px 0 var(--shadow);
-  background: var(--purple);
-  color: white;
-}
-
 /* ── Market parts list mobile: tighter, asymmetric to fit hard-shadow ── */
 @media (max-width: 640px) {
   .market-list-wrap {
@@ -1422,16 +1384,6 @@ a.status-btn { display: inline-block; }
   margin-top: 8px;
 }
 .landing-siblings { display: flex; flex-wrap: wrap; gap: 10px; margin: 20px 0 28px; }
-.landing-siblings--labelled { align-items: center; }
-.landing-series {
-  font-family: var(--mono);
-  font-size: 9px;
-  font-weight: 800;
-  color: var(--text-dim);
-  letter-spacing: 2px;
-  text-transform: uppercase;
-  margin-right: 2px;
-}
 .landing-sibling {
   padding: 7px 14px;
   border: 2px solid var(--ink);
@@ -1491,39 +1443,17 @@ a.status-btn { display: inline-block; }
 .landing-faq-a { margin: 6px 0 0; font-size: 14px; line-height: 1.6; color: var(--text-muted); }
 
 /* ── Model listings (components/ModelListings.tsx) ───────── */
-.model-filter {
+.model-tools {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px;
-  margin-bottom: 20px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 24px 0 20px;
 }
-.model-filter-label { display: block; margin-bottom: 4px; }
-.model-filter-input {
-  width: 130px;
-  padding: 6px 8px;
-  border: 1.5px solid var(--ink);
-  background: var(--paper);
-  font-family: var(--mono);
-  font-size: 11px;
-  outline: none;
-  color: var(--text);
-}
-.model-filter-clear {
-  padding: 5px 12px;
-  border: 2px solid var(--ink);
-  box-shadow: 2px 2px 0 var(--shadow);
-  background: var(--paper);
-  color: var(--text);
-  font-family: var(--sans);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: -0.005em;
-  transform: skewX(-8deg);
-  cursor: pointer;
-}
+.model-search { flex: 0 1 300px; }
 /* Same list card as the market pages. */
 .model-list {
+  margin-top: 20px;
   border: 2px solid var(--ink);
   box-shadow: 10px 10px 0 var(--shadow);
   overflow: hidden;
@@ -1962,6 +1892,7 @@ a.status-btn { display: inline-block; }
   z-index: 200;
   padding: 24px;
 }
+.picker-backdrop--leaving { pointer-events: none; }
 .picker-dialog {
   width: 820px;
   max-width: 100%;
@@ -2048,11 +1979,22 @@ a.status-btn { display: inline-block; }
 }
 .picker-list {
   overflow-y: auto;
+  overscroll-behavior: contain;
   flex: 1;
 }
 .picker-list-msg {
   padding: 40px;
   text-align: center;
+  color: var(--text-dim);
+}
+.picker-fail-text {
+  margin: 6px 0 16px;
+  font-size: 13px;
+}
+.picker-more {
+  padding: 18px;
+  text-align: center;
+  font-size: 11px;
   color: var(--text-dim);
 }
 .picker-row {
@@ -2293,6 +2235,11 @@ a.status-btn { display: inline-block; }
   background: var(--bar);
   border: 1px solid var(--ink);
 }
+.part-row-badge--stale {
+  color: #fff;
+  background: #a63a3a;
+  border: 1px solid var(--ink);
+}
 .part-row-source {
   font-size: 0.65rem;
   font-weight: 700;
@@ -2354,6 +2301,8 @@ a.status-btn { display: inline-block; }
   .part-row-meta {
     align-self: center;
   }
+  /* Both chips and the price share this line; the category gives way. */
+  .part-row-meta:has(.part-row-badge--cond):has(.part-row-badge--stale) .part-row-badge--cat { display: none; }
   .part-row-price-wrap {
     align-self: center;
   }
@@ -3036,6 +2985,7 @@ a.status-btn { display: inline-block; }
     height: 38px;
   }
 }
+.pbsp-price--oos { color: var(--text-dim); }
 .pbsp-icon-btn--like { font-family: var(--mono); font-size: 18px; }
 .pbsp-icon-btn--on { background: var(--danger-pale); }
 .pbsp-icon-btn--share { transition: background 0.15s; }
@@ -3298,6 +3248,8 @@ a.status-btn { display: inline-block; }
   padding: 18px;
   max-height: calc(100vh - 220px);
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink) transparent;
 }
 .pulldown-drawer[data-open="true"] .pulldown-body { box-shadow: 6px 6px 0 var(--shadow); }
 /* Its width stays inline (lipWidth prop). */
@@ -4927,6 +4879,10 @@ a.status-btn { display: inline-block; }
 .pdm-crumb { display: contents; }
 .pdm-crumb-here { color: var(--text); }
 
+/* Out of stock (part detail, prebuilt page): the link stays, in the secondary
+   button's colours. Two classes, to win over both buy buttons wherever they sit. */
+.pdm-buy-btn.buy-btn--oos, .pbsp-buy-btn.buy-btn--oos { background: var(--paper); color: var(--text); box-shadow: 3px 3px 0 var(--shadow); }
+
 /* PartDetail (components/PartDetail.tsx): type faces and states. */
 .pdm-chip, .pdm-pic-tag, .pdm-model-link, .pdm-buy-bar, .pdm-price, .pdm-checked,
 .pdm-tab, .pdm-note, .pdm-kicker, .pdm-glance-bar, .pdm-glance-more, .pdm-crumbs,
@@ -4936,6 +4892,12 @@ a.status-btn { display: inline-block; }
 .pdm-name, .pdm-buy-btn, .pdm-overview .pdm-sub { font-family: var(--sans); }
 .pdm-pic-empty { font-family: var(--mono); font-size: 11px; color: var(--text-dim); }
 .pdm-meta { font-family: var(--mono); font-size: 12px; color: var(--text-2); }
+/* In a line of text, not a flex row: the chip brings its own gap. */
+.pdm-meta .part-row-badge,
+.pbsp-source .part-row-badge,
+.acc-line-src .part-row-badge,
+.bm-tx .part-row-badge { margin-left: 4px; }
+.picker-specs .part-row-badge { margin-right: 4px; }
 .pdm-name-last { font-style: italic; }
 .pdm-price { color: var(--purple-text); }
 .pdm-price--oos { color: var(--text-dim); }
@@ -5395,6 +5357,8 @@ a.status-btn { display: inline-block; }
   cursor: pointer;
 }
 .mark-btn:focus-visible { outline: 3px solid var(--purple-text); outline-offset: -3px; }
+.mark-btn:disabled { cursor: not-allowed; }
+.mark-btn:disabled .mark-icon { opacity: 0.45; }
 .mark-icon { display: block; width: 22px; height: 27.5px; overflow: visible; }
 /* Redrawn every frame: on a layer of its own, so that's all that repaints. */
 .mark-btn[data-moving] .mark-icon { will-change: transform; }
